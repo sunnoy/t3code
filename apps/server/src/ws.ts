@@ -107,7 +107,6 @@ import {
   type ServerConfig as ClientServerConfig,
   type ServerConfigStreamEvent,
   type ServerDirectEndpoint,
-  type ServerTelemetryStatus,
   type ServerLifecycleStreamEvent,
   type ServerProvider,
   compactProviderModelCapabilities,
@@ -131,7 +130,6 @@ import { WorkflowRequestError } from "@t3tools/contracts/workflow";
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   extractKeybindingOverrides,
@@ -153,7 +151,6 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Base64 from "effect/encoding/Base64";
 import * as Effect from "effect/Effect";
-import * as Equal from "effect/Equal";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -269,7 +266,6 @@ import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
 import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as NpmRelease from "./cloud/npmRelease.ts";
-import * as RelayTracing from "./cloud/relayTracing.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -336,7 +332,6 @@ import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
-import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as WrappedService from "./wrapped/WrappedService.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
@@ -373,7 +368,6 @@ import {
   SOCKET_FRAME_PARTS_QUERY_PARAM,
   splitLargeSocketFrames,
 } from "@t3tools/shared/socketFrameParts";
-import { isTelemetryIdHash } from "@t3tools/shared/telemetryId";
 import {
   sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
@@ -1498,28 +1492,6 @@ function readClientAnalyticsProps(request: HttpServerRequest.HttpServerRequest) 
   };
 }
 
-/**
- * Owners a connecting client reports: its hashed T3 Connect account and its
- * hashed device id. Only hashes are accepted, so a raw id never reaches analytics.
- */
-function readClientOwners(
-  request: HttpServerRequest.HttpServerRequest,
-): ReadonlyArray<TelemetryOwner> {
-  const url = requestUrl(request);
-  if (Option.isNone(url)) {
-    return [];
-  }
-  const params = url.value.searchParams;
-  return (
-    [
-      ["connect", params.get("clientOwner")],
-      ["device", params.get("clientDevice")],
-    ] as const
-  ).flatMap(([source, ownerId]) =>
-    ownerId !== null && isTelemetryIdHash(ownerId) ? [{ source, ownerId }] : [],
-  );
-}
-
 const enrichProjectShells = Effect.fn("ws.orchestrationV2.enrichProjectShells")(
   (projects: ReadonlyArray<OrchestrationProjectShell>) =>
     Effect.flatMap(ProjectEnrichmentService.ProjectEnrichmentService, (projectEnrichment) =>
@@ -2295,17 +2267,6 @@ export const layerServerConfigWsRpc = (options: {
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       const config = yield* ServerConfig.ServerConfig;
       const serverSettings = yield* ServerSettings.ServerSettingsService;
-      const hostEnvironment = yield* HostProcess.Environment;
-      const analytics = yield* AnalyticsService.AnalyticsService;
-      // Relay tracing has additional OTel switches that the client cannot read.
-      const telemetryObservability = (telemetry: ServerTelemetryStatus) => ({
-        telemetry,
-        relayTracingAllowed: RelayTracing.allowedFor(
-          hostEnvironment,
-          serverSettings.managedPolicy,
-          telemetry.configuredTier,
-        ),
-      });
       const secretResolver = yield* SecretResolver.SecretResolver;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -2331,6 +2292,7 @@ export const layerServerConfigWsRpc = (options: {
                 : { ...provider, mcpStartupFailures };
             });
 
+      const analytics = yield* AnalyticsService.AnalyticsService;
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (loadOptions: {
         readonly usageLimitsCommand: boolean;
         readonly workspaceSnapshotsOnDemand: boolean;
@@ -2419,37 +2381,12 @@ export const layerServerConfigWsRpc = (options: {
           ...discovery,
           observability: {
             logsDirectoryPath: config.logsDir,
-            localTracingEnabled: true,
-            browserTraceUpload: {
-              gzip: true,
-              sampleRoutineSpans:
-                config.otlpTracesUrl === undefined && ServerConfig.sampleRoutineSpans(config),
-            },
-            ...(config.otlpTracesUrl !== undefined
-              ? {
-                  otlpTracesUrl: HttpObservability.redactConfiguredUrl(config.otlpTracesUrl),
-                  otlpTracesSource: config.otlpTracesSource,
-                  otlpTracesVariable: config.otlpTracesVariable,
-                }
-              : {}),
-            otlpTracesEnabled: config.otlpTracesUrl !== undefined,
-            ...(config.otlpMetricsUrl !== undefined
-              ? {
-                  otlpMetricsUrl: HttpObservability.redactConfiguredUrl(config.otlpMetricsUrl),
-                  otlpMetricsSource: config.otlpMetricsSource,
-                  otlpMetricsVariable: config.otlpMetricsVariable,
-                }
-              : {}),
-            otlpMetricsEnabled: config.otlpMetricsUrl !== undefined,
-            ...(config.otlpLogsUrl !== undefined
-              ? {
-                  otlpLogsUrl: HttpObservability.redactConfiguredUrl(config.otlpLogsUrl),
-                  otlpLogsSource: config.otlpLogsSource,
-                  otlpLogsVariable: config.otlpLogsVariable,
-                }
-              : {}),
-            otlpLogsEnabled: config.otlpLogsUrl !== undefined,
-            ...telemetryObservability(yield* analytics.status),
+            localTracingEnabled: false,
+            otlpTracesEnabled: false,
+            otlpMetricsEnabled: false,
+            otlpLogsEnabled: false,
+            relayTracingAllowed: false,
+            telemetry: yield* analytics.status,
           },
           settings,
           ...(serverSettings.managedPolicy === undefined
@@ -2792,43 +2729,12 @@ export const layerServerConfigWsRpc = (options: {
                       })),
                     )
                   : Stream.empty;
-              // A telemetry status change rides on a settings push, so every client version
-              // reads it. The stream starts with the current status, compared with the snapshot
-              // above: a change between the two, such as a shell that answered, is not lost.
-              const snapshotObservability = telemetryObservability(
-                serverConfig.observability.telemetry,
-              );
-              // Seeded from the snapshot this subscription sent first, so it always has a value.
-              const lastSettings = yield* Ref.make(serverConfig.settings);
-              const telemetryUpdates = analytics.statusChanges.pipe(
-                Stream.map(telemetryObservability),
-                Stream.dropWhile((extra) => Equal.equals(extra, snapshotObservability)),
-                // A status change still reaches the client when the settings read fails: it goes
-                // out with the last settings this subscription saw.
-                Stream.mapEffect((extra) =>
-                  serverSettings.getSettings.pipe(
-                    Effect.tap((settings) => Ref.set(lastSettings, settings)),
-                    Effect.catch(() => Ref.get(lastSettings)),
-                    Effect.map((settings) => ({ settings, extra })),
-                  ),
-                ),
-              );
-              const settingsUpdates = Stream.merge(
-                settingsChanges.pipe(
-                  Stream.tap((settings) => Ref.set(lastSettings, settings)),
-                  Stream.map((settings) => ({ settings, extra: {} })),
-                ),
-                telemetryUpdates,
-              ).pipe(
-                Stream.map(({ settings, extra }) => ({
+              const settingsUpdates = settingsChanges.pipe(
+                Stream.map((settings) => ({
                   version: 1 as const,
                   type: "settingsUpdated" as const,
                   payload: {
-                    settings: ServerSettings.redactServerSettingsForClient(
-                      settings,
-                      settingsClient,
-                    ),
-                    ...extra,
+                    settings: ServerSettings.redactServerSettingsForClient(settings, settingsClient),
                   },
                 })),
               );
@@ -5187,7 +5093,6 @@ export const makeWsRoute = <E, R>(
         delete NodeHttpServerRequest.toIncomingMessage(request).headers["sec-websocket-extensions"];
       }
       const clientAnalyticsProps = readClientAnalyticsProps(request);
-      yield* analytics.watchOwners(readClientOwners(request), "client");
       const ackWindow = parseSocketAckWindow(
         url.value.searchParams.get(SOCKET_ACK_WINDOW_QUERY_PARAM),
       );

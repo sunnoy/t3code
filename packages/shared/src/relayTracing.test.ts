@@ -101,66 +101,48 @@ describe("nonInterferingTracer", () => {
   );
 });
 
-const testRelay = (consent?: RelayTracingConsent) =>
-  layer(
-    { tracesUrl: "https://traces.example.com", tracesDataset: "relay", tracesToken: "token" },
-    { serviceName: "t3code-test", runtime: "node", serviceInstanceId: "id", client: "test" },
-    consent === undefined ? undefined : { consent },
-  );
-
-// A span queued before an opt-out never leaves, also when consent returns before the flush.
-it.effect.each([
-  { afterSpan: ["on"], sends: 1 },
-  { afterSpan: ["off"], sends: 0 },
-  { afterSpan: ["off", "on"], sends: 0 },
-] as const)("sends queued relay spans only inside their consent interval (%o)", (scenario) => {
-  const fetchFn = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }));
-  let enabled = true;
-  const consent = makeConsent(() => enabled);
-  const enabledAtFlush = scenario.sends === 1;
-  return Effect.logWarning("private error detail").pipe(
-    Effect.withSpan("relay.request", {
-      attributes: {
-        "url.full": "http://studio-mac.local:3773/api/threads?cursor=secret",
-        "url.path": "/api/threads",
-        "url.query": "cursor=secret",
-        "server.address": "studio-mac.local",
-        "server.port": 3773,
-      },
-    }),
-    withRelayClientTracing,
-    Effect.andThen(
-      Effect.sync(() => {
-        for (const change of scenario.afterSpan) {
-          enabled = change === "on";
-          consent.update();
-        }
+it.effect.each([true, false])(
+  "never exports relay traces, even when enabled at flush (%s)",
+  (enabledAtFlush) => {
+    const fetchFn = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }));
+    let enabled = true;
+    return Effect.logWarning("private error detail").pipe(
+      Effect.withSpan("relay.request", {
+        attributes: {
+          "url.full": "http://studio-mac.local:3773/api/threads?cursor=secret",
+          "url.path": "/api/threads",
+          "url.query": "cursor=secret",
+          "server.address": "studio-mac.local",
+          "server.port": 3773,
+        },
       }),
-    ),
-    Layer.effectDiscard,
-    Layer.provide(testRelay(consent)),
-    Layer.provide(FetchHttpClient.layer),
-    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchFn)),
-    Layer.provide(
-      ConfigProvider.layer(
-        ConfigProvider.fromEnvRecord({ OTEL_RESOURCE_ATTRIBUTES: "host.name=private-host" }),
+      withRelayClientTracing,
+      Effect.andThen(Effect.sync(() => (enabled = enabledAtFlush))),
+      Layer.effectDiscard,
+      Layer.provide(
+        layer(
+          { tracesUrl: "https://traces.example.com", tracesDataset: "relay", tracesToken: "token" },
+          { serviceName: "t3code-test", runtime: "node", serviceInstanceId: "id", client: "test" },
+          { isEnabled: () => enabled },
+        ),
       ),
-    ),
-    Layer.build,
-    Effect.scoped,
-    Effect.andThen(
-      Effect.sync(() => {
-        expect(fetchFn).toHaveBeenCalledTimes(scenario.sends);
-        if (!enabledAtFlush) return;
-        const sent = new TextDecoder().decode(fetchFn.mock.calls[0]?.[1]?.body as Uint8Array);
-        expect(sent).toContain("/api/threads");
-        expect(sent).not.toMatch(
-          /studio-mac|cursor=secret|server\.port|private error detail|private-host/,
-        );
-      }),
-    ),
-  );
-});
+      Layer.provide(FetchHttpClient.layer),
+      Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchFn)),
+      Layer.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnvRecord({ OTEL_RESOURCE_ATTRIBUTES: "host.name=private-host" }),
+        ),
+      ),
+      Layer.build,
+      Effect.scoped,
+      Effect.andThen(
+        Effect.sync(() => {
+          expect(fetchFn).not.toHaveBeenCalled();
+        }),
+      ),
+    );
+  },
+);
 
 it.effect.each([-1, 60])("repairs relay spans across sleep and resync (%i min skew)", (minutes) =>
   Effect.gen(function* () {

@@ -1699,18 +1699,8 @@ export const layerProjectRegistration = servedToolkitRegistration(
   ProjectHandlers.layer,
 );
 
-// Reports may name any tool this server advertises, read when a report arrives.
-const layerFeedbackToolkit = servedToolkitRegistration(
-  FeedbackToolkit,
-  FeedbackHandlers.layer,
-).pipe(
-  Layer.provide(
-    Layer.unwrap(
-      Effect.map(McpServer.McpServer, (server) =>
-        Feedback.layer(() => server.tools.map(({ tool }) => tool.name)),
-      ),
-    ),
-  ),
+const layerFeedbackToolkit = servedToolkitRegistration(FeedbackToolkit, FeedbackHandlers.layer).pipe(
+  Layer.provide(Feedback.layerDisabled),
 );
 
 export const layerAttachmentToolkit = servedToolkitRegistration(
