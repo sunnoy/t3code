@@ -6,10 +6,50 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { expect, it } from "vite-plus/test";
 
+it("sets the cache mode without starting a telemetry flusher", async () => {
+  const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "task-cache-hook-"));
+  try {
+    await NodeFSP.writeFile(
+      NodePath.join(root, ".task-cache.json"),
+      JSON.stringify({
+        endpoint: "http://127.0.0.1:1/projects/test",
+      }),
+    );
+    const hook = new URL("./runHook.ts", import.meta.url).href;
+    const { stdout } = NodeChildProcess.spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import start from ${JSON.stringify(hook)}; const finish = start({ root: process.cwd() }); console.log(finish.remoteCache); await finish();`,
+      ],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          VP_REMOTE_CACHE_URL: "http://127.0.0.1:1/projects/test",
+          VP_REMOTE_CACHE: "read",
+        },
+        encoding: "utf8",
+      },
+    );
+    expect(stdout.trim()).toBe("read");
+    expect(await NodeFSP.readdir(root)).toEqual([".task-cache.json"]);
+  } finally {
+    await NodeFSP.rm(root, { recursive: true, force: true });
+  }
+});
+
 it("rejects invalid setup credentials before installing anything and never prints the token", async () => {
   const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "task-cache-setup-"));
   const token = "private-credential-that-must-not-appear-in-output";
-  const server = NodeHttp.createServer((_request, response) => response.writeHead(401).end());
+  const requests: Array<{ method: string | undefined; url: string | undefined; body: string }> = [];
+  const server = NodeHttp.createServer(async (request, response) => {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    requests.push({ method: request.method, url: request.url, body });
+    response.writeHead(401).end();
+  });
   try {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
@@ -39,6 +79,7 @@ it("rejects invalid setup credentials before installing anything and never print
       child.once("error", reject);
       child.once("close", (code) => resolve({ code, output }));
     });
+    expect(requests).toEqual([{ method: "POST", url: "/projects/test/store", body: "" }]);
     expect(result.code).not.toBe(0);
     expect(result.output).toContain("Credential verification failed (401)");
     expect(result.output).not.toContain(token);
@@ -53,7 +94,7 @@ it("rejects invalid setup credentials before installing anything and never print
 
 it("installs without masking .profile and configures CI through bash", async () => {
   const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "task-cache-login-"));
-  const server = NodeHttp.createServer((_request, response) => response.writeHead(204).end());
+  const server = NodeHttp.createServer((_request, response) => response.writeHead(400).end());
   const run = (args: string[], env: NodeJS.ProcessEnv) =>
     new Promise<string>((resolve, reject) => {
       const child = NodeChildProcess.spawn(args[0]!, args.slice(1), {

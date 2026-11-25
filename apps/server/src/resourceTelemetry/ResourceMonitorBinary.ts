@@ -190,4 +190,5 @@ const make = Effect.fn("resourceTelemetry.resourceMonitorBinary.make")(function*
   return ResourceMonitorBinary.of({ resolve });
 });
 
+/** @public */
 export const layer = Layer.effect(ResourceMonitorBinary, make());

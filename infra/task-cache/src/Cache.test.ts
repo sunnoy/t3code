@@ -4,7 +4,6 @@ import * as Layer from "effect/Layer";
 import { vi } from "vite-plus/test";
 import * as Admission from "./Admission.ts";
 import * as Cache from "./Cache.ts";
-import * as Savings from "./Savings.ts";
 
 vi.mock("../vendor/vite-plus-remote-cache-cloudflare/src/database.ts", () => ({
   getScope: async () => ({}),
@@ -54,11 +53,6 @@ it.effect("keeps artifacts private and limits CI reader credentials to reads", (
             storeLimit: { limit: async () => ({ success: true }) },
           } as unknown as Cache.Bindings["Service"]),
           Admission.layer,
-          Layer.succeed(Savings.Savings, {
-            record: () => Effect.void,
-            emitTotals: () => Effect.void,
-            cleanup: Effect.void,
-          }),
         ]),
       ),
     ),
@@ -90,11 +84,6 @@ it.effect("rejects anonymous and invalid Basic requests before admission", () =>
           } as Cache.Bindings["Service"]),
           Layer.succeed(Admission.Admission, {
             withPermit: () => Effect.die("Unauthenticated request reached admission"),
-          }),
-          Layer.succeed(Savings.Savings, {
-            record: () => Effect.void,
-            emitTotals: () => Effect.void,
-            cleanup: Effect.void,
           }),
         ]),
       ),
