@@ -43,6 +43,7 @@ const makeClerk = Effect.gen(function* () {
   const config = yield* RelayConfiguration.RelayConfiguration;
   const makeClient = () =>
     createClerkClient({
+      telemetry: { disabled: true },
       secretKey: Redacted.value(config.clerkSecretKey),
       publishableKey: config.clerkPublishableKey,
     });
