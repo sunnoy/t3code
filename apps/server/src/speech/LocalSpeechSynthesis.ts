@@ -5,6 +5,7 @@ import {
   type SpeechSynthesisCatalog,
   type SpeechSynthesisModelInstall,
   type SpeechSynthesisRequest,
+  type SpeechSynthesisWord,
 } from "@t3tools/contracts/readAloud";
 import {
   AUDIO_CPP_ESPEAK_DATA,
@@ -33,7 +34,6 @@ import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
-import type { SpeechSynthesisPart } from "./CloudSpeech.ts";
 import {
   loadLocalAlignmentModel,
   loadLocalSynthesisModel,
@@ -1286,6 +1286,17 @@ export type LocalSynthesisInstallError =
   | LocalSynthesisBusy
   | LocalSynthesisModelNotFound
   | LocalSynthesisInstallFailed;
+
+export type SpeechSynthesisPart =
+  | Uint8Array
+  | { readonly words: ReadonlyArray<SpeechSynthesisWord> }
+  | {
+      readonly pcm: Int16Array;
+      readonly rate: number;
+      readonly startSeconds: number;
+      /** The request text this audio speaks, which word timing aligns it to. */
+      readonly span: { readonly start: number; readonly end: number };
+    };
 
 export class LocalSpeechSynthesis extends Context.Service<
   LocalSpeechSynthesis,

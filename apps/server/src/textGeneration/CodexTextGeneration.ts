@@ -98,7 +98,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     version: null,
   }),
   resolveRuntime?: Effect.Effect<
-    import("../provider/CodexManagedRuntime.ts").CodexEffectiveRuntime,
+    import("../provider/CodexProvider.ts").CodexEffectiveRuntime,
     import("@t3tools/contracts/providerSetup").ProviderSetupError,
     Scope.Scope
   >,

@@ -10,9 +10,7 @@
     "./server/CursorAgentSdk": "./src/server/CursorAgentSdk.ts",
     "./server/CursorAgentSdkProcessRunner": "./src/server/CursorAgentSdkProcessRunner.ts",
     "./server/worker": "./src/server/CursorAgentSdkWorker.ts",
-    "./server/accountUsage": "./src/server/accountUsage.ts",
     "./server/CursorAccountReader": "./src/server/CursorAccountReader.ts",
-    "./server/CursorUsageAccounts": "./src/server/CursorUsageAccounts.ts",
     "./server/CursorSdk": "./src/server/CursorSdk.ts"
   },
   "dependencies": {
