@@ -75,15 +75,6 @@ const RELEASE_INDEX_MAX_PAGES = 10;
 
 const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
 
-const resolveGithubToken = (
-  explicitToken: string | undefined,
-  environment: Readonly<Record<string, string | undefined>>,
-): string | undefined =>
-  explicitToken?.trim() ||
-  environment.GH_TOKEN?.trim() ||
-  environment.GITHUB_TOKEN?.trim() ||
-  undefined;
-
 const buildAuthenticatedUpdateCommand = (input: {
   readonly requestedVersion?: string | undefined;
   readonly channel?: CliReleaseChannel | undefined;
@@ -108,8 +99,7 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
   retryCommand?: string | undefined,
 ) {
   const httpClient = yield* HttpClient.HttpClient;
-  const environment = yield* HostProcess.Environment;
-  const githubToken = resolveGithubToken(explicitGithubToken, environment);
+  const githubToken = explicitGithubToken?.trim() || undefined;
   // GitHub includes every asset and release note. Try a short first page for frequent
   // background checks, then restart at page one at full size to avoid skipping releases.
   const recentCount = channel === "nightly" ? 5 : 20;
@@ -133,7 +123,7 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
         if (githubToken !== undefined && (status === 401 || status === 403)) {
           return new CliUpdateError({
             reason:
-              "GitHub rejected the provided token while listing t3 releases. Check `--github-token` (or GH_TOKEN / GITHUB_TOKEN).",
+              "GitHub rejected the provided token while listing t3 releases. Check `--github-token`.",
             cause: error,
           });
         }
@@ -358,7 +348,7 @@ const updateFlags = {
   ),
   githubToken: Flag.String("github-token").pipe(
     Flag.withDescription(
-      "GitHub token for listing and downloading unlisted preview releases. Defaults to GH_TOKEN or GITHUB_TOKEN.",
+      "GitHub token for listing and downloading unlisted preview releases.",
     ),
     Flag.optional,
   ),
@@ -465,7 +455,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   const service = yield* BootService.BootService;
   const policy = yield* ManagedPolicy.ManagedPolicy;
   const mirror = managedUpdateMirror(policy.document);
-  const githubToken = resolveGithubToken(input.githubToken, environment);
+  const githubToken = input.githubToken?.trim() || undefined;
 
   const currentVersion = packageJson.version;
   const channel = input.channel ?? cliReleaseChannelOf(currentVersion);
@@ -648,7 +638,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
         Effect.fail(
           new CliUpdateError({
             reason:
-              "GitHub rejected the provided token while downloading t3. Check `--github-token` (or GH_TOKEN / GITHUB_TOKEN).",
+              "GitHub rejected the provided token while downloading t3. Check `--github-token`.",
             cause: error,
           }),
         ),
