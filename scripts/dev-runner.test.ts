@@ -188,6 +188,26 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
   });
 
   describe("runDevRunnerWithInput", () => {
+    it.effect("starts a fresh dev server without building the resource monitor", () =>
+      Effect.gen(function* () {
+        const commands: string[] = [];
+        const spawner = ChildProcessSpawner.make((command) => {
+          commands.push((command as unknown as { readonly command: string }).command);
+          return Effect.succeed(mockProcess(0));
+        });
+        yield* runDevRunnerWithInput(devServerInput).pipe(
+          Effect.provide([
+            emptyConfigLayer,
+            netServiceLayer,
+            Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          ]),
+          Effect.provideService(HostProcess.Platform, "linux"),
+        );
+        assert.notInclude(commands, "cargo");
+        assert.equal(commands.at(-1), "vp");
+      }),
+    );
+
     it.effect("expands a home-relative T3 home the way the server does", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
