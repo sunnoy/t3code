@@ -20,6 +20,11 @@ import * as MobileStorage from "../../persistence/mobile-storage";
 
 import { linkEnvironmentToCloudWithPreference } from "./linkEnvironment";
 
+vi.mock(import("@t3tools/shared/relayAuth"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  T3_CONNECT_ENABLED: true,
+}));
+
 vi.mock("expo-constants", () => ({
   default: {
     expoConfig: {
