@@ -335,11 +335,13 @@ function SidebarUpdateControl() {
   );
   const checkProviderUpdates = useCheckProviderUpdates();
   const providerCheckFailed = useAtomValue(providerUpdateCheckFailedAtom);
-  const runsEverything = everything.hasUpdates && !isDownloading;
+  const manualDownload = state?.manualDownload && action === "download";
+  const runsEverything = everything.hasUpdates && !isDownloading && !manualDownload;
   // A local update alone still confirms through the dialog when it would leave servers behind.
   const confirmsEverything =
     runsEverything ||
-    (localUpdateVersion !== null &&
+    (!manualDownload &&
+      localUpdateVersion !== null &&
       !isDownloading &&
       everything.rows.some((row) => row.skipped !== null));
   const run = useUpdateEverythingRun();
