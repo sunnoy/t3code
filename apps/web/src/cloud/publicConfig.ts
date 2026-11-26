@@ -1,6 +1,7 @@
 import {
   clerkFrontendApiHostnameFromPublishableKey,
   relayClerkTokenOptions,
+  T3_CONNECT_ENABLED,
 } from "@t3tools/shared/relayAuth";
 import type { TelemetryTier } from "@t3tools/contracts/settings";
 import { makeConsent } from "@t3tools/shared/relayTracing";
@@ -58,6 +59,14 @@ function resolveConnectConfig() {
 }
 
 export function resolveCloudPublicConfig(): CloudPublicConfig {
+  if (!T3_CONNECT_ENABLED) {
+    return {
+      clerkPublishableKey: null,
+      clerkJwtTemplate: null,
+      relayUrl: null,
+      relayTracing: { tracesUrl: null, tracesDataset: null, tracesToken: null },
+    };
+  }
   const { clerkPublishableKey, clerkJwtTemplate, relayUrl } = resolveConnectConfig();
   return {
     clerkPublishableKey,
