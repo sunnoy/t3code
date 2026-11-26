@@ -107,7 +107,11 @@ describe("Antigravity process environment", () => {
   });
 
   it("passes only the configured method's credential and keeps the GCP pair out of the environment", () => {
-    const baseEnv = { PATH: "/usr/bin", GOOGLE_API_KEY: "ambient-key" };
+    const baseEnv = {
+      PATH: "/usr/bin",
+      GOOGLE_API_KEY: "ambient-key",
+      AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
+    };
     const spawnFor = (auth: AntigravityAuthConfig) =>
       buildAntigravityAcpSpawnInput({
         installation: { executablePath: "/usr/bin/agy" },
