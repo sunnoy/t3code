@@ -20,7 +20,6 @@ import {
   ProviderInstanceId,
   SecretProviderId,
   UsageDay,
-  type UsageSource,
   type UsageSummary,
   type UsageSummaryInput,
 } from "@t3tools/contracts";
@@ -32,9 +31,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
@@ -45,13 +42,11 @@ import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as CodexUsageHistory from "./CodexUsageHistory.ts";
-import * as CursorAccountReader from "@t3tools/provider-cursor/server/CursorAccountReader";
-import * as CursorUsageAccounts from "@t3tools/provider-cursor/server/CursorUsageAccounts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as AntigravityUsage from "../provider/Drivers/AntigravityUsage.ts";
 import * as ProviderHostLive from "../provider/ProviderHostLive.ts";
-import { totalTokens, type UsageRecord } from "@t3tools/provider-core/server/usage";
+import { totalTokens } from "@t3tools/provider-core/server/usage";
 import * as UsageService from "./UsageService.ts";
 import * as MuseSdk from "../../../../packages/provider-muse/src/server/sdk.ts";
 import { MuseUsageHome } from "@t3tools/provider-muse/server";
@@ -165,77 +160,6 @@ const setup = Effect.gen(function* () {
   };
 });
 
-// One Antigravity step with 100 input and 7 output tokens on 2026-08-01T10:00Z.
-const writeAntigravityStep = async (conversations: string) => {
-  await NodeFSP.mkdir(conversations, { recursive: true });
-  const db = new NodeSqlite.DatabaseSync(NodePath.join(conversations, "profile.db"));
-  try {
-    db.exec("CREATE TABLE steps (idx INTEGER, metadata BLOB)");
-    const metadata = new Uint8Array([
-      0x4a,
-      4,
-      0x10,
-      100,
-      0x18,
-      7,
-      ...Buffer.from("420608a087b7d306", "hex"),
-    ]);
-    db.prepare("INSERT INTO steps VALUES (?, ?)").run(0, metadata);
-  } finally {
-    db.close();
-  }
-};
-
-const layerCursorUsageAccounts = <E, R>(
-  reader: Layer.Layer<CursorAccountReader.CursorAccountReader, E, R>,
-) => Layer.fresh(CursorUsageAccounts.layer).pipe(Layer.provide(reader));
-
-const makeWithCursor = (read: CursorAccountReader.CursorAccountReader["Service"]["read"]) =>
-  Effect.gen(function* () {
-    const context = yield* Layer.build(
-      layerCursorUsageAccounts(Layer.succeed(CursorAccountReader.CursorAccountReader, { read })),
-    );
-    const accounts = Context.get(context, CursorUsageAccounts.CursorUsageAccounts);
-    const service = yield* UsageService.make.pipe(Effect.provideContext(context));
-    return {
-      ...service,
-      awaitPersisted: Effect.andThen(service.awaitPersisted, accounts.awaitPersisted),
-    };
-  });
-
-// Usage reads only enabled instances the user allowed; most cases test reading, so they grant both.
-const grantUsageAccess = (
-  settings: Parameters<typeof ServerSettings.layerTest>[0],
-): Parameters<typeof ServerSettings.layerTest>[0] =>
-  settings?.providerInstances === undefined
-    ? settings
-    : {
-        ...settings,
-        providerInstances: Object.fromEntries(
-          Object.entries(settings.providerInstances).map(([id, instance]) => [
-            id,
-            { enabled: true, usageAccess: "allowed", ...instance },
-          ]),
-        ),
-      };
-
-// Usage never reads an unconfigured default instance, so cases that read one add it explicitly.
-const withDefaultInstances = <S extends { readonly providerInstances: object }>(
-  settings: S,
-  ...drivers: ReadonlyArray<string>
-): S => ({
-  ...settings,
-  providerInstances: {
-    ...Object.fromEntries(
-      drivers.map((driver) => [
-        ProviderInstanceId.make(driver),
-        { driver: ProviderDriverKind.make(driver) },
-      ]),
-    ),
-    ...settings.providerInstances,
-  },
-});
-
 const layerService = (input: {
   readonly prefix: string;
   readonly home: string;
@@ -251,8 +175,7 @@ const layerService = (input: {
   readonly hostname?: string;
   readonly secretStore?: Partial<ServerSecretStore.ServerSecretStore["Service"]>;
 }) =>
-  layerCursorUsageAccounts(CursorAccountReader.layer).pipe(
-    Layer.provideMerge(AntigravityUsage.layer),
+  AntigravityUsage.layer.pipe(
     Layer.provideMerge(MuseUsageHome.layer),
     Layer.provideMerge(ProviderHostLive.layer),
     Layer.provideMerge(CodexUsageHistory.layer.pipe(Layer.provideMerge(Sqlite.layerMemory))),
@@ -309,59 +232,8 @@ function totalOutputTokens(summary: { buckets: readonly { totals: { outputTokens
   return summary.buckets.reduce((sum, bucket) => sum + bucket.totals.outputTokens, 0);
 }
 
-const CURSOR_NOW = Date.parse("2026-08-02T12:00:00Z");
+const RETENTION_TEST_NOW = Date.parse("2026-08-02T12:00:00Z");
 const HOUR_MS = 60 * 60 * 1000;
-
-function makeFakeCursor() {
-  const state = {
-    accountKey: "account-a",
-    events: [] as { readonly timestampMs: number; readonly outputTokens: number }[],
-    error: null as string | null,
-    gate: undefined as Deferred.Deferred<void> | undefined,
-    started: undefined as Deferred.Deferred<void> | undefined,
-    calls: [] as { readonly sinceMs: number; readonly untilMs: number }[],
-    credentials: [] as unknown[],
-  };
-  const read = (credential: unknown, sinceMs: number, untilMs: number) =>
-    Effect.gen(function* () {
-      state.calls.push({ sinceMs, untilMs });
-      if (state.started !== undefined) yield* Deferred.succeed(state.started, undefined);
-      state.credentials.push(credential);
-      if (state.gate !== undefined) yield* Deferred.await(state.gate);
-      const { accountKey, error } = state;
-      if (error !== null) return { accountKey, records: [], missing: false, error };
-      const occurrences = new Map<string, number>();
-      const records = state.events
-        .filter(({ timestampMs }) => timestampMs >= sinceMs && timestampMs <= untilMs)
-        .map(({ timestampMs, outputTokens }): UsageRecord => {
-          const key = `${timestampMs}:${outputTokens}`;
-          const occurrence = occurrences.get(key) ?? 0;
-          occurrences.set(key, occurrence + 1);
-          return {
-            provider: "cursor",
-            timestampMs,
-            model: "claude-fable-5",
-            sessionId: "conversation-1",
-            totals: {
-              uncachedInputTokens: 0,
-              cachedInputTokens: 0,
-              cacheCreationTokens: 0,
-              outputTokens,
-              reasoningTokens: 0,
-            },
-            reportedCostUsd: null,
-            speed: "standard",
-            dedupeKey: `cursor-account:${accountKey}:${key}:${occurrence}`,
-          };
-        });
-      return { accountKey, records, missing: false, error: null };
-    });
-  return { state, read };
-}
-
-function cursorSource(summary: { readonly sources: readonly UsageSource[] }) {
-  return summary.sources.find((source) => source.fingerprint.provider === "cursor");
-}
 
 const seedCodexHistory = (input: {
   id: string;
