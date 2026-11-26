@@ -74,6 +74,9 @@ const connectUnavailableCommand = Command.make("connect", {
   ),
 );
 
+const FORK_CLI_BRAND = "T3C Code (sunnoy/t3code fork)";
+const formatForkCliVersion = (version = packageJson.version) => `${FORK_CLI_BRAND} v${version}`;
+
 const helpCommand = Command.make("help").pipe(
   Command.withDescription("Show command help."),
   Command.withHandler(() =>
@@ -371,7 +374,7 @@ async function buildCli({
 
   return Command.make("t3", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run T3 Code in this terminal and open it in your browser. To use it from your other devices, run `t3 up`.",
+      `${FORK_CLI_BRAND}: Run T3C Code in this terminal and open it in your browser. To use it from your other devices, run \`t3 up\`.`,
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(
@@ -404,6 +407,10 @@ export function runCli() {
   extendConnectionAttemptTimeout();
   keepOutboundFetchOnHttp1();
   const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === "--version") {
+    process.stdout.write(`${formatForkCliVersion()}\n`);
+    return;
+  }
   // A child started over IPC (a service launcher) has no one to answer.
   const interactive =
     Boolean(process.stdin.isTTY && process.stdout.isTTY) && process.send === undefined;
