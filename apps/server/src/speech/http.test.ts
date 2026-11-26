@@ -1,6 +1,5 @@
 import { encodeSpeechPcmRequest } from "@t3tools/shared/speech";
 // oxlint-disable effecttsgo/global-fetch-in-effect -- real HTTP streaming boundary test.
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
@@ -8,15 +7,14 @@ import { expect, vi } from "vite-plus/test";
 import {
   AuthSessionId,
   AuthOrchestrationOperateScope,
-  AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
-  CloudSpeechError,
   SpeechSynthesisError,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
   type SpeechSynthesisCatalog,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
   SPEECH_SYNTHESIS_MAX_TEXT,
+  DEFAULT_SERVER_SETTINGS,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
   type EnvironmentSpeechModel,
@@ -24,34 +22,20 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import type * as NetAddress from "effect/net/NetAddress";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
-import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import * as ServerConfig from "../config.ts";
 import * as SpeechService from "./SpeechService.ts";
-import * as CloudSpeech from "./CloudSpeech.ts";
 import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
 import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
-import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
-import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
-import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
-import * as VcsProcess from "../vcs/VcsProcess.ts";
 import { speechHttpApiLayer } from "./http.ts";
 import * as MathSpeech from "./MathSpeech.ts";
-import * as OpenRouterSignIn from "./OpenRouterSignIn.ts";
-import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 
 const decodeSessionId = Schema.decodeUnknownSync(AuthSessionId);
 
@@ -68,137 +52,24 @@ const principalWith = (scopes: ReadonlySet<AuthEnvironmentScope>) =>
   );
 const principal = (...scopes: AuthEnvironmentScope[]) => principalWith(new Set(scopes));
 
-const makeCloudSpeech = (overrides: Partial<CloudSpeech.CloudSpeech["Service"]> = {}) =>
+const dependencies = Layer.mergeAll(
+  Layer.mock(SpeechSynthesisStreams.SpeechSynthesisStreams)({}),
+  Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+  Layer.mock(ServerSettings.ServerSettingsService)({
+    getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
+  }),
   Layer.succeed(
-    CloudSpeech.CloudSpeech,
-    CloudSpeech.CloudSpeech.of({
-      synthesisModels: () => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
-      stream: () => Stream.empty,
-      configured: () =>
-        Effect.succeed({
-          openai: false,
-          xai: false,
-          openrouter: false,
-          elevenlabs: false,
-        }),
-      models: Effect.succeed([]),
-      setKey: () => Effect.void,
-      transcribe: () => Effect.succeed(""),
-      ...overrides,
+    TextGeneration.TextGeneration,
+    TextGeneration.TextGeneration.of({
+      generateCommitMessage: () => Effect.die("not used"),
+      generatePrContent: () => Effect.die("not used"),
+      generateBranchName: () => Effect.die("not used"),
+      generateThreadTitle: () => Effect.die("not used"),
+      generateReviewGuide: () => Effect.die("not used"),
+      generateTranscriptionPostProcessing: () => Effect.die("not used"),
     }),
-  );
-
-const makeLocalSpeechSynthesis = (
-  overrides: Partial<LocalSpeechSynthesis.LocalSpeechSynthesis["Service"]> = {},
-) =>
-  Layer.succeed(
-    LocalSpeechSynthesis.LocalSpeechSynthesis,
-    LocalSpeechSynthesis.LocalSpeechSynthesis.of({
-      catalog: Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
-      download: () => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
-      cancel: () => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
-      prepare: () => Effect.void,
-      link: () => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
-      remove: () => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
-      stream: () => Stream.empty,
-      wordTiming: Effect.undefined,
-      align: () => Effect.succeed([]),
-      ...overrides,
-    }),
-  );
-
-const makeSpeechSynthesisStreams = (
-  overrides: Partial<SpeechSynthesisStreams.SpeechSynthesisStreams["Service"]> = {},
-) =>
-  Layer.succeed(
-    SpeechSynthesisStreams.SpeechSynthesisStreams,
-    SpeechSynthesisStreams.SpeechSynthesisStreams.of({
-      start: () => Effect.succeed("stream-token"),
-      read: () => Effect.undefined,
-      timings: () => Effect.succeed({ words: [], done: true }),
-      ...overrides,
-    }),
-  );
-
-const makeSpeechService = (overrides: Partial<SpeechService.SpeechService["Service"]> = {}) =>
-  Layer.succeed(
-    SpeechService.SpeechService,
-    SpeechService.SpeechService.of({
-      status: Effect.succeed({ supported: false as const, reason: "test" }),
-      prepareModel: Effect.void,
-      unloadModel: () => Effect.void,
-      models: () => Effect.succeed({ models: [] }),
-      downloadModel: () => Effect.succeed({ models: [], cancelled: false }),
-      linkModels: () => Effect.succeed({ models: [] }),
-      selectModel: () => Effect.succeed({ models: [] }),
-      cancelDownload: () => Effect.succeed({ models: [] }),
-      updateAcceleration: () => Effect.succeed({ supported: false as const, reason: "test" }),
-      updateModelUnloadTimeout: () => Effect.succeed({ supported: false as const, reason: "test" }),
-      transcribe: () => Effect.succeed(""),
-      startStream: () => Effect.die("not used"),
-      removeModel: () => Effect.succeed({ models: [] }),
-      ...overrides,
-    }),
-  );
-
-const serverConfigLayer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-speech-http-" });
-const serverSettingsLayer = ServerSettings.ServerSettingsService.layerTest();
-const nodeLayer = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
-const sourceControlRegistryLayer = Layer.effect(
-  SourceControlProviderRegistry.SourceControlProviderRegistry,
-  SourceControlProviderRegistry.makeWithProviders([]),
-).pipe(
-  Layer.provide(VcsDriverRegistry.layer.pipe(Layer.provide(VcsProcess.layer))),
-  Layer.provide(TestSourceControlHost.layer()),
-  Layer.provide(serverSettingsLayer),
-  Layer.provide(serverConfigLayer),
-  Layer.provide(nodeLayer),
-);
-const baseDependencies = Layer.mergeAll(
-  ProviderRegistry.layerEmpty,
-  serverSettingsLayer,
-  MathSpeech.layer,
-  ServerEnvironment.layer.pipe(
-    Layer.provide(ServerSecretStore.layer),
-    Layer.provide(serverSettingsLayer),
-    Layer.provide(serverConfigLayer),
-    Layer.provide(nodeLayer),
-  ),
-  TextGeneration.layer.pipe(
-    Layer.provide(ProviderInstanceRegistry.layerEmpty),
-    Layer.provide(sourceControlRegistryLayer),
-    Layer.provide(ProviderInstallationGate.layer),
-    Layer.provide(FetchHttpClient.layer),
-    Layer.provide(serverSettingsLayer),
-    Layer.provide(nodeLayer),
   ),
 );
-
-const makeVoiceRoutes = (options: {
-  readonly auth: Layer.Layer<EnvironmentAuthenticatedAuth>;
-  readonly cloud?: Partial<CloudSpeech.CloudSpeech["Service"]>;
-  readonly local?: Partial<LocalSpeechSynthesis.LocalSpeechSynthesis["Service"]>;
-  readonly streams?: Partial<SpeechSynthesisStreams.SpeechSynthesisStreams["Service"]>;
-  readonly speech?: Partial<SpeechService.SpeechService["Service"]>;
-}) => {
-  const cloudLayer = makeCloudSpeech(options.cloud);
-  return HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
-    Layer.provide(speechHttpApiLayer),
-    Layer.provide(
-      OpenRouterSignIn.layer.pipe(
-        Layer.provide(cloudLayer),
-        Layer.provide(FetchHttpClient.layer),
-        Layer.provide(NodeCrypto.layer),
-      ),
-    ),
-    Layer.provide(cloudLayer),
-    Layer.provide(makeLocalSpeechSynthesis(options.local)),
-    Layer.provide(makeSpeechSynthesisStreams(options.streams)),
-    Layer.provide(makeSpeechService(options.speech)),
-    Layer.provide(options.auth),
-    Layer.provide(baseDependencies),
-  );
-};
 
 effectIt.effect.each([false, true])(
   "guards speech generation and model discovery with operate scope (%s)",
@@ -207,18 +78,25 @@ effectIt.effect.each([false, true])(
       const start = vi.fn<SpeechSynthesisStreams.SpeechSynthesisStreams["Service"]["start"]>(() =>
         Effect.succeed("stream-token"),
       );
-      const synthesisModels = vi.fn(() => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG));
       const local = {
         download: vi.fn(() => Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG)),
+        catalog: Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG),
         wordTiming: Effect.succeed({ state: "downloadable" as const, size: 205 }),
       };
       const { handler, dispose } = HttpRouter.toWebHandler(
-        makeVoiceRoutes({
-          auth: principal(allowed ? AuthOrchestrationOperateScope : AuthSettingsWriteScope),
-          cloud: { synthesisModels },
-          local,
-          streams: { start },
-        }).pipe(Layer.provide(HttpServer.layerServices), Layer.provide(NodeServices.layer)),
+        HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
+          Layer.provide(speechHttpApiLayer),
+          Layer.provide(Layer.mock(MathSpeech.MathSpeech)({})),
+          Layer.provide(Layer.mock(LocalSpeechSynthesis.LocalSpeechSynthesis)(local)),
+          Layer.provide(
+            principal(allowed ? AuthOrchestrationOperateScope : AuthSettingsWriteScope),
+          ),
+          Layer.provide(Layer.mock(SpeechSynthesisStreams.SpeechSynthesisStreams)({ start })),
+          Layer.provide(Layer.mock(SpeechService.SpeechService)({})),
+          Layer.provide(dependencies),
+          Layer.provide(HttpServer.layerServices),
+          Layer.provide(NodeServices.layer),
+        ),
         { disableLogger: true },
       );
       yield* Effect.addFinalizer(() => Effect.promise(dispose));
@@ -230,7 +108,7 @@ effectIt.effect.each([false, true])(
         speed: 1,
         language: "auto",
       };
-      const call = (text: string, provider = "xai") =>
+      const call = (text: string, provider = "local") =>
         Effect.promise(() =>
           handler(
             new Request(`http://localhost/api/voice/synthesis/${provider}/stream`, {
@@ -243,7 +121,7 @@ effectIt.effect.each([false, true])(
         );
       const response = yield* call(payload.text);
       const catalog = yield* Effect.promise(() =>
-        handler(new Request("http://localhost/api/voice/synthesis/xai/models"), context),
+        handler(new Request("http://localhost/api/voice/synthesis/local/models"), context),
       );
       expect(response.status).toBe(allowed ? 200 : 403);
       expect(catalog.status).toBe(allowed ? 200 : 403);
@@ -269,18 +147,16 @@ effectIt.effect.each([false, true])(
       );
       expect(install.status).toBe(allowed ? 403 : 200);
       expect(local.download).toHaveBeenCalledTimes(allowed ? 0 : 1);
-      expect((yield* call(payload.text, "local")).status).toBe(allowed ? 200 : 403);
-      expect(start).toHaveBeenCalledTimes(allowed ? 2 : 0);
+      expect(start).toHaveBeenCalledTimes(allowed ? 1 : 0);
       if (allowed) {
         expect(yield* Effect.promise(() => response.json())).toEqual({ token: "stream-token" });
-        expect(start).toHaveBeenCalledWith("xai", payload);
         expect(start).toHaveBeenCalledWith("local", payload);
         expect((yield* call("a".repeat(SPEECH_SYNTHESIS_MAX_TEXT + 1))).status).toBe(400);
-        expect(start).toHaveBeenCalledTimes(2);
+        expect(start).toHaveBeenCalledTimes(1);
         start.mockReturnValueOnce(
           Effect.fail(
             new SpeechSynthesisError({
-              provider: "xai",
+              provider: "local",
               reason: "unavailable",
               cause: new Error("private provider diagnostic"),
             }),
@@ -289,11 +165,9 @@ effectIt.effect.each([false, true])(
         const failure = yield* call(payload.text);
         expect(failure.status).toBe(422);
         const body = yield* Effect.promise(() => failure.json());
-        expect(body).toMatchObject({ provider: "xai", reason: "unavailable" });
+        expect(body).toMatchObject({ provider: "local", reason: "unavailable" });
         expect(body).not.toHaveProperty("cause");
         expect(JSON.stringify(body)).not.toContain("private provider diagnostic");
-      } else {
-        expect(synthesisModels).not.toHaveBeenCalled();
       }
     }).pipe(Effect.scoped),
 );
@@ -301,13 +175,32 @@ effectIt.effect.each([false, true])(
 effectIt.live("transcribes chunked audio longer than five minutes", () =>
   Effect.gen(function* () {
     const transcribe = vi.fn(() => Effect.succeed("transcript"));
-    const routes = makeVoiceRoutes({
-      auth: principal(AuthOrchestrationOperateScope),
-      speech: {
-        unloadModel: () => Effect.die("Settings write scope is required"),
-        transcribe,
-      },
-    });
+    const routes = HttpApiBuilder.layer(
+      HttpApi.make("environment").add(EnvironmentVoiceHttpApi),
+    ).pipe(
+      Layer.provide(speechHttpApiLayer),
+      Layer.provide(Layer.mock(MathSpeech.MathSpeech)({})),
+      Layer.provide(Layer.mock(LocalSpeechSynthesis.LocalSpeechSynthesis)({})),
+      Layer.provide(principal(AuthOrchestrationOperateScope)),
+      Layer.provide(
+        Layer.succeed(SpeechService.SpeechService, {
+          status: Effect.succeed({ supported: false as const, reason: "test" }),
+          prepareModel: Effect.void,
+          unloadModel: () => Effect.die("Settings write scope is required"),
+          models: () => Effect.succeed({ models: [] }),
+          downloadModel: () => Effect.succeed({ models: [], cancelled: false }),
+          linkModels: () => Effect.succeed({ models: [] }),
+          selectModel: () => Effect.succeed({ models: [] }),
+          cancelDownload: () => Effect.succeed({ models: [] }),
+          updateAcceleration: () => Effect.succeed({ supported: false as const, reason: "test" }),
+          updateModelUnloadTimeout: () =>
+            Effect.succeed({ supported: false as const, reason: "test" }),
+          transcribe,
+          startStream: () => Effect.die("not used"),
+          removeModel: () => Effect.succeed({ models: [] }),
+        }),
+      ),
+    );
     yield* Effect.gen(function* () {
       yield* Layer.build(HttpRouter.serve(routes, { disableLogger: true, disableListenLog: true }));
       const server = yield* HttpServer.HttpServer;
@@ -351,25 +244,47 @@ effectIt.live("transcribes chunked audio longer than five minutes", () =>
         }),
       );
       expect(response.status).toBe(200);
-      expect(transcribe).toHaveBeenCalledWith(pcm, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, "float32");
-    }).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest));
+      expect(transcribe).toHaveBeenCalledWith(pcm, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS);
+    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeHttpServer.layerTest, dependencies)));
   }),
 );
 
 effectIt.effect(
-  "keeps keys write-only and returns provider failures without an auth challenge",
+  "rejects cloud dictation and continues to hide host paths in local speech model results",
   () =>
     Effect.gen(function* () {
-      let stored = false;
-      const reference = { provider: "work", reference: "op://Work/Voice/key" };
-      const scopes = new Set<AuthEnvironmentScope>([
-        AuthOrchestrationOperateScope,
-        AuthSettingsWriteScope,
-      ]);
-      const configured = vi.fn();
       const save = vi.fn();
-      const transcribe = vi.fn();
+      const clearingSettings = Layer.mock(ServerSettings.ServerSettingsService)({
+        getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
+        updateSettings: (patch) =>
+          Effect.sync(() => {
+            save(patch);
+            return DEFAULT_SERVER_SETTINGS;
+          }),
+      });
       const linkSynthesis = vi.fn();
+      const local = Layer.mock(LocalSpeechSynthesis.LocalSpeechSynthesis)({
+        wordTiming: Effect.succeed(undefined),
+        catalog: Effect.succeed({
+          ...EMPTY_SPEECH_SYNTHESIS_CATALOG,
+          models: [
+            {
+              id: "fixture-voice",
+              name: "Fixture voice",
+              voices: [],
+              install: {
+                state: "installed",
+                size: 1,
+                linkedFrom: "/home/someone/models/voice.gguf",
+              },
+            },
+          ],
+        }),
+        link: (source) => {
+          linkSynthesis(source);
+          return Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG);
+        },
+      });
       const linkedModel: EnvironmentSpeechModel = {
         id: "fixture/model",
         name: "Fixture",
@@ -387,60 +302,21 @@ effectIt.effect(
         linkedFrom: "/home/someone/models/fixture.gguf",
       };
       const { handler, dispose } = HttpRouter.toWebHandler(
-        makeVoiceRoutes({
-          auth: principalWith(scopes),
-          cloud: {
-            configured: (warm) =>
-              Effect.sync(() => {
-                configured(warm);
-                return { openai: stored, xai: false };
-              }),
-            models: Effect.succeed([{ id: "acme/transcribe-1", name: "Acme Transcribe" }]),
-            setKey: (provider, key) =>
-              Effect.sync(() => {
-                save(provider, key);
-                stored =
-                  provider === "openai" &&
-                  Redacted.isRedacted(key) &&
-                  Redacted.value(key) === "fixture";
-              }),
-            transcribe: (provider, _pcm, _options, model) => {
-              transcribe(provider, model);
-              return Effect.fail(
-                new CloudSpeechError({
-                  provider,
-                  reason: "rejected-key",
-                  cause: new Error("Provider diagnostic containing a fixture credential"),
-                }),
-              );
-            },
-          },
-          local: {
-            catalog: Effect.succeed({
-              ...EMPTY_SPEECH_SYNTHESIS_CATALOG,
-              models: [
-                {
-                  id: "fixture-voice",
-                  name: "Fixture voice",
-                  voices: [],
-                  install: {
-                    state: "installed",
-                    size: 1,
-                    linkedFrom: "/home/someone/models/voice.gguf",
-                  },
-                },
-              ],
+        HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
+          Layer.provide(speechHttpApiLayer),
+          Layer.provide(local),
+          Layer.provide(principal(AuthOrchestrationOperateScope, AuthSettingsWriteScope)),
+          Layer.provide(
+            Layer.mock(SpeechService.SpeechService)({
+              models: () => Effect.succeed({ models: [linkedModel] }),
+              downloadModel: () => Effect.succeed({ models: [linkedModel], cancelled: true }),
             }),
-            link: (source) => {
-              linkSynthesis(source);
-              return Effect.succeed(EMPTY_SPEECH_SYNTHESIS_CATALOG);
-            },
-          },
-          speech: {
-            models: () => Effect.succeed({ models: [linkedModel] }),
-            downloadModel: () => Effect.succeed({ models: [linkedModel], cancelled: true }),
-          },
-        }).pipe(Layer.provide(HttpServer.layerServices), Layer.provide(NodeServices.layer)),
+          ),
+          Layer.provide(clearingSettings),
+          Layer.provide(dependencies),
+          Layer.provide(HttpServer.layerServices),
+          Layer.provide(NodeServices.layer),
+        ),
         { disableLogger: true },
       );
       yield* Effect.addFinalizer(() => Effect.promise(dispose));
@@ -449,68 +325,37 @@ effectIt.effect(
         Effect.promise(() =>
           handler(new Request(`http://localhost/api/voice/cloud/${path}`, init), context),
         );
-      const saved = yield* call("openai/key", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ key: "fixture" }),
-      });
-      expect(saved.status).toBe(204);
-      expect(yield* Effect.promise(() => saved.text())).toBe("");
       const keys = yield* call("keys");
       expect(yield* Effect.promise(() => keys.json())).toEqual({
-        openai: true,
+        openai: false,
         xai: false,
+        openrouter: false,
       });
-      expect(configured).toHaveBeenLastCalledWith(undefined);
-      const warmKeys = yield* call("keys?warm=openrouter");
-      expect(warmKeys.status).toBe(200);
-      expect(configured).toHaveBeenLastCalledWith("openrouter");
       const setReference = (key: unknown) =>
         call("xai/key", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ key }),
         });
-      // A reference needs the scope that saving it through settings would.
-      const refused = yield* setReference(reference);
-      expect(refused.status).toBe(403);
+      const refused = yield* setReference("fixture");
+      expect(refused.status).toBe(400);
       expect(yield* Effect.promise(() => refused.json())).toMatchObject({
-        requiredPermission: AuthProvidersManageScope,
+        reason: "speech_unavailable",
       });
-      expect(save).toHaveBeenCalledTimes(1);
-      scopes.add(AuthProvidersManageScope);
-      expect((yield* setReference(reference)).status).toBe(204);
-      expect(save).toHaveBeenLastCalledWith("xai", reference);
-      expect((yield* setReference(reference.reference)).status).toBe(400);
-      expect(save).toHaveBeenCalledTimes(2);
+      expect(save).not.toHaveBeenCalled();
+      expect((yield* setReference(null)).status).toBe(204);
+      expect(save).toHaveBeenCalledWith({ cloudSpeechCredentials: { xai: "" } });
       const failed = yield* call("openai/transcribe", {
         method: "POST",
         headers: { "content-type": "application/octet-stream" },
         body: encodeSpeechPcmRequest(new Uint8Array(4), DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS),
       });
-      expect(failed.status).toBe(422);
-      expect(yield* Effect.promise(() => failed.json())).toEqual({
-        _tag: "CloudSpeechError",
-        provider: "openai",
-        reason: "rejected-key",
+      expect(failed.status).toBe(400);
+      expect(yield* Effect.promise(() => failed.json())).toMatchObject({
+        reason: "speech_unavailable",
       });
-      expect(transcribe).toHaveBeenLastCalledWith("openai", undefined);
       const catalog = yield* call("openrouter/models");
-      expect(yield* Effect.promise(() => catalog.json())).toEqual({
-        models: [{ id: "acme/transcribe-1", name: "Acme Transcribe" }],
-      });
-      const audio = {
-        method: "POST",
-        headers: { "content-type": "application/octet-stream" },
-        body: encodeSpeechPcmRequest(new Uint8Array(4), DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS),
-      };
-      expect((yield* call("openrouter/transcribe?model=openrouter%2Fauto", audio)).status).toBe(
-        400,
-      );
-      expect((yield* call("openrouter/transcribe?model=acme%2Ftranscribe-1", audio)).status).toBe(
-        422,
-      );
-      expect(transcribe).toHaveBeenLastCalledWith("openrouter", "acme/transcribe-1");
+      expect(yield* Effect.promise(() => catalog.json())).toEqual({ models: [] });
       // Naming a path on the environment needs filesystem access, not only settings access.
       const linkSynthesisModel = yield* Effect.promise(() =>
         handler(
@@ -571,34 +416,64 @@ effectIt.effect.each([
     error: new SpeechService.SpeechBusyError({ operation: "transcription" }),
     reason: "speech_busy",
   },
-])("returns a typed client error for $reason instead of HTTP 500", ({ error, reason }) =>
-  Effect.gen(function* () {
-    // Only authentication and the native service are replaced; exercise the actual HTTP handlers and codecs.
-    const transcribe = vi.fn(() => Effect.fail(error));
-    const { handler, dispose } = HttpRouter.toWebHandler(
-      makeVoiceRoutes({
-        auth: principal(AuthOrchestrationOperateScope),
-        speech: { transcribe },
-      }).pipe(Layer.provide(HttpServer.layerServices), Layer.provide(NodeServices.layer)),
-      { disableLogger: true },
-    );
-    yield* Effect.addFinalizer(() => Effect.promise(dispose));
-    const request = new Request("http://localhost/api/voice/transcribe", {
-      method: "POST",
-      headers: { "content-type": "application/octet-stream" },
-      body: encodeSpeechPcmRequest(new Uint8Array(3), DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS),
-    });
-    const context = yield* Layer.build(NodeServices.layer);
-    const response = yield* Effect.promise(() => handler(request, context));
-    expect(transcribe).toHaveBeenCalledWith(
-      new Uint8Array(3),
-      DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-      "float32",
-    );
-    expect(response.status).toBe(400);
-    expect(yield* Effect.promise(() => response.json())).toMatchObject({
-      code: "invalid_request",
-      reason,
-    });
-  }),
+])(
+  "returns a typed client error for $reason instead of HTTP 500",
+  ({ error, reason, ...options }) =>
+    Effect.gen(function* () {
+      // Only authentication and the native service are replaced; exercise the actual HTTP handlers and codecs.
+      const transcribe = vi.fn(() => Effect.fail(error));
+      const service = Layer.succeed(SpeechService.SpeechService, {
+        status: Effect.succeed({ supported: false as const, reason: "test" }),
+        prepareModel: Effect.void,
+        unloadModel: () => Effect.fail(error),
+        models: () => Effect.succeed({ models: [] }),
+        downloadModel: () => Effect.fail(error),
+        linkModels: () => Effect.fail(error),
+        selectModel: () => Effect.fail(error),
+        cancelDownload: () => Effect.fail(error),
+        updateAcceleration: () => Effect.fail(error),
+        updateModelUnloadTimeout: () => Effect.fail(error),
+        transcribe,
+        startStream: () => Effect.fail(error),
+        removeModel: () => Effect.fail(error),
+      });
+      const api = HttpApi.make("environment").add(EnvironmentVoiceHttpApi);
+      const { handler, dispose } = HttpRouter.toWebHandler(
+        HttpApiBuilder.layer(api).pipe(
+          Layer.provide(speechHttpApiLayer),
+          Layer.provide(Layer.mock(MathSpeech.MathSpeech)({})),
+          Layer.provide(Layer.mock(LocalSpeechSynthesis.LocalSpeechSynthesis)({})),
+          Layer.provide(principal(AuthOrchestrationOperateScope)),
+          Layer.provide(service),
+          Layer.provide(HttpServer.layerServices),
+          Layer.provide(dependencies),
+          Layer.provide(NodeServices.layer),
+        ),
+        { disableLogger: true },
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(dispose));
+      const request = new Request("http://localhost/api/voice/transcribe", {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body:
+          "malformedOptions" in options
+            ? new Uint8Array([255, 255, 255, 255])
+            : encodeSpeechPcmRequest(new Uint8Array(3), DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS),
+      });
+      const context = yield* Layer.build(Layer.mergeAll(dependencies, NodeServices.layer));
+      const response = yield* Effect.promise(() => handler(request, context));
+      if ("malformedOptions" in options) {
+        expect(transcribe).not.toHaveBeenCalled();
+      } else {
+        expect(transcribe).toHaveBeenCalledWith(
+          new Uint8Array(3),
+          DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+        );
+      }
+      expect(response.status).toBe(400);
+      expect(yield* Effect.promise(() => response.json())).toMatchObject({
+        code: "invalid_request",
+        reason,
+      });
+    }),
 );

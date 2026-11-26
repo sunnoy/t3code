@@ -234,7 +234,7 @@ function codexAccountAuthLabel(
   return usageLabel ?? codexPlanLabel(account.planType);
 }
 
-export function codexPlanLabel(planType: string | null | undefined): string | undefined {
+function codexPlanLabel(planType: string | null | undefined): string | undefined {
   switch (planType) {
     case "free":
       return "ChatGPT Free Subscription";
@@ -1400,3 +1400,9 @@ export const shouldRefreshCodexProviderOnInterval = (snapshot: ServerProvider): 
   (snapshot.status !== "ready" || snapshot.usageLimits?.unavailable?.reason === "probeFailed");
 
 export { makePendingCodexProvider };
+
+export interface CodexEffectiveRuntime {
+  readonly config: CodexSettings;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly revision: string;
+}
