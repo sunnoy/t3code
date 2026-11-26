@@ -7,6 +7,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+vi.mock(import("@t3tools/shared/relayAuth"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  T3_CONNECT_ENABLED: true,
+}));
+
 describe("hasCloudPublicConfig", () => {
   it("uses desktop defaults only when the frontend has no Connect deployment", () => {
     const connectConfig = {

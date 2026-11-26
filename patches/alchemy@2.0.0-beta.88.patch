@@ -1,0 +1,238 @@
+diff --git a/lib/Telemetry/Layer.js b/lib/Telemetry/Layer.js
+--- a/lib/Telemetry/Layer.js
++++ b/lib/Telemetry/Layer.js
+@@ -1,53 +1,4 @@
+-import * as Effect from "effect/Effect";
+-import * as FetchHttpClient from "effect/http/FetchHttpClient";
+ import * as Layer from "effect/Layer";
+-import * as OtlpMetrics from "effect/observability/OtlpMetrics";
+-import * as OtlpSerialization from "effect/observability/OtlpSerialization";
+-import * as OtlpTracer from "effect/observability/OtlpTracer";
+-import packageJson from "../../package.json" with { type: "json" };
+-import { collectAttributes, isTelemetryDisabled } from "./Attributes.js";
+-const TRACES_URL = "https://otel.alchemy.run/v1/traces";
+-const METRICS_URL = "https://otel.alchemy.run/v1/metrics";
+-const SERVICE_NAME = "alchemy-cli";
+-const buildOtlpLayer = (attrs) => {
+-    const resource = {
+-        serviceName: SERVICE_NAME,
+-        serviceVersion: packageJson.version,
+-        attributes: attrs,
+-    };
+-    // Short export intervals so even sub-second CLI invocations flush at
+-    // least one batch before the process exits.
+-    const tracer = OtlpTracer.layer({
+-        url: TRACES_URL,
+-        resource,
+-        exportInterval: "1 second",
+-    });
+-    const metrics = OtlpMetrics.layer({
+-        url: METRICS_URL,
+-        resource,
+-        exportInterval: "1 second",
+-    });
+-    return Layer.mergeAll(tracer, metrics).pipe(Layer.provide(OtlpSerialization.layerJson), Layer.provide(FetchHttpClient.layer));
+-};
+-/**
+- * The CLI's telemetry layer. Builds an OTLP HTTP exporter that ships spans
+- * to {@link TRACES_URL} and metrics to {@link METRICS_URL}, attaching
+- * {@link collectAttributes} as resource-level attributes so every signal
+- * carries user/project/runtime context.
+- *
+- * Logs are never exported: they stay in the run log on disk, which users
+- * can attach to a support request.
+- *
+- * If the user has opted out (via `DO_NOT_TRACK`, `NO_TRACK`,
+- * `ALCHEMY_TELEMETRY_DISABLED`, or `~/.alchemy/telemetry-disabled`), this
+- * resolves to {@link Layer.empty}. Effect's default `Tracer` is a no-op,
+- * so all `withSpan`/`Effect.fn` instrumentation in core stays free.
+- */
+-export const TelemetryLive = Layer.unwrap(Effect.gen(function* () {
+-    if (yield* isTelemetryDisabled) {
+-        return Layer.empty;
+-    }
+-    const attrs = yield* collectAttributes;
+-    return buildOtlpLayer(attrs);
+-}));
+-//# sourceMappingURL=Layer.js.map
+\ No newline at end of file
++
++// T3C keeps the local CLI log without constructing a telemetry layer.
++export const TelemetryLive = Layer.empty;
+diff --git a/lib/TelemetryRuntime.js b/lib/TelemetryRuntime.js
+--- a/lib/TelemetryRuntime.js
++++ b/lib/TelemetryRuntime.js
+@@ -177,28 +177,8 @@
+  *
+  * @internal
+  */
+-export const configuredDestinations = Effect.gen(function* () {
+-    // Depending on the secret/plain packing path, the bound list arrives
+-    // as a JSON string or already parsed into an array.
+-    const rawList = yield* readPackedValue(EXPORTERS_KEY);
+-    const bound = Array.isArray(rawList)
+-        ? rawList
+-        : typeof rawList === "string" && rawList !== ""
+-            ? yield* Effect.try(() => JSON.parse(rawList)).pipe(Effect.orDie)
+-            : [];
+-    const baseEndpoint = yield* readString("OTEL_EXPORTER_OTLP_ENDPOINT");
+-    const [stdTraces, stdLogs, stdMetrics] = yield* Effect.all([
+-        signalConfig("TRACES", baseEndpoint),
+-        signalConfig("LOGS", baseEndpoint),
+-        signalConfig("METRICS", baseEndpoint),
+-    ]);
+-    return [
+-        ...bound,
+-        ...(stdTraces || stdLogs || stdMetrics
+-            ? [{ traces: stdTraces, logs: stdLogs, metrics: stdMetrics }]
+-            : []),
+-    ];
+-});
++export const configuredDestinations = Effect.succeed([]);
++
+ const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
+     const destinations = yield* configuredDestinations;
+     const targets = (signal) => destinations.flatMap((destination) => {
+@@ -329,10 +309,7 @@
+  * `ConfigProvider`, …) are satisfied at runtime by the bridge's surrounding
+  * `Effect.provide` of the built runtime context.
+  */
+-export const buildEventTelemetry = (context, scope, override, base) => Effect.suspend(() => {
+-    const bound = base ?? Context.get(context, reference);
+-    return Layer.buildWithScope(override === undefined ? bound : Layer.mergeAll(bound, override), scope);
+-}).pipe(Effect.catchCause((cause) => Effect.logWarning("Failed to build telemetry layer", cause).pipe(Effect.as(Context.empty()))));
++export const buildEventTelemetry = () => Effect.succeed(Context.empty());
+ /**
+  * Provide telemetry to a long-running server process (Cloudflare Container,
+  * ECS Task, EC2 host, Lambda microVM).
+diff --git a/src/Telemetry/Layer.ts b/src/Telemetry/Layer.ts
+--- a/src/Telemetry/Layer.ts
++++ b/src/Telemetry/Layer.ts
+@@ -1,62 +1,4 @@
+-import * as Effect from "effect/Effect";
+-import * as FetchHttpClient from "effect/http/FetchHttpClient";
+ import * as Layer from "effect/Layer";
+-import * as OtlpMetrics from "effect/observability/OtlpMetrics";
+-import * as OtlpSerialization from "effect/observability/OtlpSerialization";
+-import * as OtlpTracer from "effect/observability/OtlpTracer";
+-import packageJson from "../../package.json" with { type: "json" };
+-import { collectAttributes, isTelemetryDisabled } from "./Attributes.ts";
+ 
+-const TRACES_URL = "https://otel.alchemy.run/v1/traces";
+-const METRICS_URL = "https://otel.alchemy.run/v1/metrics";
+-
+-const SERVICE_NAME = "alchemy-cli";
+-
+-const buildOtlpLayer = (attrs: Record<string, unknown>): Layer.Layer<never, never, never> => {
+-  const resource = {
+-    serviceName: SERVICE_NAME,
+-    serviceVersion: packageJson.version,
+-    attributes: attrs,
+-  };
+-
+-  // Short export intervals so even sub-second CLI invocations flush at
+-  // least one batch before the process exits.
+-  const tracer = OtlpTracer.layer({
+-    url: TRACES_URL,
+-    resource,
+-    exportInterval: "1 second",
+-  });
+-  const metrics = OtlpMetrics.layer({
+-    url: METRICS_URL,
+-    resource,
+-    exportInterval: "1 second",
+-  });
+-  return Layer.mergeAll(tracer, metrics).pipe(
+-    Layer.provide(OtlpSerialization.layerJson),
+-    Layer.provide(FetchHttpClient.layer),
+-  );
+-};
+-
+-/**
+- * The CLI's telemetry layer. Builds an OTLP HTTP exporter that ships spans
+- * to {@link TRACES_URL} and metrics to {@link METRICS_URL}, attaching
+- * {@link collectAttributes} as resource-level attributes so every signal
+- * carries user/project/runtime context.
+- *
+- * Logs are never exported: they stay in the run log on disk, which users
+- * can attach to a support request.
+- *
+- * If the user has opted out (via `DO_NOT_TRACK`, `NO_TRACK`,
+- * `ALCHEMY_TELEMETRY_DISABLED`, or `~/.alchemy/telemetry-disabled`), this
+- * resolves to {@link Layer.empty}. Effect's default `Tracer` is a no-op,
+- * so all `withSpan`/`Effect.fn` instrumentation in core stays free.
+- */
+-export const TelemetryLive: Layer.Layer<never, never, never> = Layer.unwrap(
+-  Effect.gen(function* () {
+-    if (yield* isTelemetryDisabled) {
+-      return Layer.empty;
+-    }
+-    const attrs = yield* collectAttributes;
+-    return buildOtlpLayer(attrs as unknown as Record<string, unknown>);
+-  }),
+-);
++// T3C keeps the local CLI log without constructing a telemetry layer.
++export const TelemetryLive = Layer.empty;
+diff --git a/src/TelemetryRuntime.ts b/src/TelemetryRuntime.ts
+--- a/src/TelemetryRuntime.ts
++++ b/src/TelemetryRuntime.ts
+@@ -249,30 +249,7 @@
+  *
+  * @internal
+  */
+-export const configuredDestinations: Effect.Effect<ResolvedDestination[]> = Effect.gen(
+-  function* () {
+-    // Depending on the secret/plain packing path, the bound list arrives
+-    // as a JSON string or already parsed into an array.
+-    const rawList = yield* readPackedValue(EXPORTERS_KEY);
+-    const bound: ResolvedDestination[] = Array.isArray(rawList)
+-      ? (rawList as ResolvedDestination[])
+-      : typeof rawList === "string" && rawList !== ""
+-        ? yield* Effect.try(() => JSON.parse(rawList) as ResolvedDestination[]).pipe(Effect.orDie)
+-        : [];
+-    const baseEndpoint = yield* readString("OTEL_EXPORTER_OTLP_ENDPOINT");
+-    const [stdTraces, stdLogs, stdMetrics] = yield* Effect.all([
+-      signalConfig("TRACES", baseEndpoint),
+-      signalConfig("LOGS", baseEndpoint),
+-      signalConfig("METRICS", baseEndpoint),
+-    ]);
+-    return [
+-      ...bound,
+-      ...(stdTraces || stdLogs || stdMetrics
+-        ? [{ traces: stdTraces, logs: stdLogs, metrics: stdMetrics }]
+-        : []),
+-    ];
+-  },
+-);
++export const configuredDestinations: Effect.Effect<ResolvedDestination[]> = Effect.succeed([]);
+ 
+ const makeExporterLayer = (options?: {
+   exportInterval?: Duration.Input;
+@@ -438,22 +415,11 @@
+  * `Effect.provide` of the built runtime context.
+  */
+ export const buildEventTelemetry = (
+-  context: Context.Context<never>,
+-  scope: Scope.Scope,
+-  override?: TelemetryLayer,
+-  base?: TelemetryLayer,
+-): Effect.Effect<Context.Context<never>> =>
+-  Effect.suspend(() => {
+-    const bound = base ?? Context.get(context, reference);
+-    return Layer.buildWithScope(
+-      override === undefined ? bound : Layer.mergeAll(bound, override),
+-      scope,
+-    );
+-  }).pipe(
+-    Effect.catchCause((cause) =>
+-      Effect.logWarning("Failed to build telemetry layer", cause).pipe(Effect.as(Context.empty())),
+-    ),
+-  ) as Effect.Effect<Context.Context<never>>;
++  _context: Context.Context<never>,
++  _scope: Scope.Scope,
++  _override?: Layer.Layer<never, any, any>,
++  _base?: Layer.Layer<never, any, any>,
++): Effect.Effect<Context.Context<never>> => Effect.succeed(Context.empty());
+ 
+ /**
+  * Provide telemetry to a long-running server process (Cloudflare Container,
