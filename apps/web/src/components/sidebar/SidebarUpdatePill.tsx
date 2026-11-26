@@ -241,11 +241,13 @@ function SidebarUpdateControl() {
     state && action !== "none" ? getDesktopUpdateDownloadedVersion(state) : null;
   const everything = useUpdateEverything(localUpdateVersion, undefined, isConfirmingEverything);
   const checkProviderUpdates = useCheckProviderUpdates();
-  const runsEverything = everything.hasUpdates && !isDownloading;
+  const manualDownload = state?.manualDownload && action === "download";
+  const runsEverything = everything.hasUpdates && !isDownloading && !manualDownload;
   // A local update alone still confirms through the dialog when it would leave servers behind.
   const confirmsEverything =
     runsEverything ||
-    (localUpdateVersion !== null &&
+    (!manualDownload &&
+      localUpdateVersion !== null &&
       !isDownloading &&
       everything.rows.some((row) => row.skipped !== null));
   const run = useUpdateEverythingRun();
