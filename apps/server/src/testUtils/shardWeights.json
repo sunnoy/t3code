@@ -127,8 +127,6 @@
   "src/project/ProjectService.test.ts": 0.7,
   "src/project/WorktreeSetupTracker.test.ts": 0.6,
   "src/provider/ClaudeCapabilitiesProbe.test.ts": 0.7,
-  "src/provider/CodexChatGptAuth.test.ts": 2.4,
-  "src/provider/CodexChatGptSessionLock.test.ts": 0.5,
   "src/provider/CodexProvider.test.ts": 0.5,
   "src/provider/CodexThreadRevert.test.ts": 0.6,
   "src/provider/Drivers/AntigravityDriver.test.ts": 1.2,
@@ -166,7 +164,6 @@
   "src/textGeneration/ThreadTitleLinks.test.ts": 0.5,
   "src/usage/UsageLimitSources.test.ts": 0.6,
   "src/usage/UsageService.test.ts": 0.9,
-  "src/usage/cliproxyApi.test.ts": 0.5,
   "src/vcs/GitVcsDriver.test.ts": 2.3,
   "src/vcs/GitVcsDriverCore.test.ts": 2.3,
   "src/ws.test.ts": 1.7
