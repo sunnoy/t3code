@@ -38,6 +38,7 @@ import * as DesktopObservability from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
+import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { m, onLocaleChange } from "../i18n/messages.ts";
 import * as IpcChannels from "../ipc/channels.ts";
@@ -48,7 +49,11 @@ import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
-import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import {
+  CLI_RELEASE_REPOSITORY,
+  CLI_RELEASES_PAGE_URL,
+  desktopUpdateChannelOf,
+} from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import {
   createInitialDesktopUpdateState,
@@ -422,6 +427,7 @@ export const make = Effect.gen(function* () {
   const electronUpdater = yield* ElectronUpdater.ElectronUpdater;
   const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
   const electronWindow = yield* ElectronWindow.ElectronWindow;
+  const shell = yield* ElectronShell.ElectronShell;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const fileSystem = yield* FileSystem.FileSystem;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
@@ -500,6 +506,10 @@ export const make = Effect.gen(function* () {
           )
       : false;
 
+  const manualDownload = Option.exists(
+    appUpdateYmlConfig,
+    (feed) => feed.provider === "github" && `${feed.owner}/${feed.repo}` === CLI_RELEASE_REPOSITORY,
+  );
   const officialFeed = Option.exists(
     appUpdateYmlConfig,
     (feed) => feed.provider === "github" && feed.owner === "pingdotgg" && feed.repo === "t3code",
@@ -1003,6 +1013,7 @@ export const make = Effect.gen(function* () {
     Ref.get(notAppliedVersionRef).pipe(
       Effect.map((notAppliedVersion) => ({
         ...createBaseUpdateState(channel, disabledReason, manualInstall, environment),
+        ...(manualDownload ? { manualDownload: true as const } : {}),
         // Callers fall back to the channel's reason only when nothing else turns updates off.
         ...(Option.isSome(disabledReason) &&
         disabledReason.value === Option.getOrUndefined(channelBlockedReason(channel))
@@ -1206,7 +1217,7 @@ export const make = Effect.gen(function* () {
   const installWithExpectedVersion = Effect.fn("desktop.updates.install")(function* (
     expectedVersion?: string,
   ) {
-    if (yield* Ref.get(desktopState.quitting)) {
+    if (manualDownload || (yield* Ref.get(desktopState.quitting))) {
       return {
         accepted: false,
         completed: false,
@@ -1563,7 +1574,7 @@ export const make = Effect.gen(function* () {
       // A blocked nightly channel still lets the user switch back to stable, so it stays updatable.
       yield* Ref.set(
         desktopState.canInstallUpdates,
-        !manualInstall && Option.isNone(disabledReason),
+        !manualInstall && !manualDownload && Option.isNone(disabledReason),
       );
       yield* setState(
         yield* baseUpdateState(
@@ -1712,6 +1723,16 @@ export const make = Effect.gen(function* () {
       };
     }),
     download: Effect.gen(function* () {
+      const state = yield* Ref.get(updateStateRef);
+      if (state.manualDownload) {
+        const opened =
+          state.enabled && state.availableVersion !== null
+            ? yield* shell.openExternal(
+                `${CLI_RELEASES_PAGE_URL}/tag/v${encodeURIComponent(state.availableVersion)}`,
+              )
+            : false;
+        return { accepted: opened, completed: false, state };
+      }
       const result = yield* downloadAvailableUpdate("explicit");
       return {
         accepted: result.accepted,
