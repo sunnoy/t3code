@@ -42,7 +42,7 @@ import {
 import { resolveUsageLimitsAfterProbe } from "@t3tools/provider-core/server/usageLimits";
 
 import { antigravityThinkingConfig } from "./acp/AntigravityAcpSupport.ts";
-import { makeAntigravityQuotaRefresh } from "./antigravityCliQuota.ts";
+import { AntigravityQuotaDemand, makeAntigravityQuotaRefresh } from "./antigravityQuotaRefresh.ts";
 
 const EMPTY_MODEL_CAPABILITIES = createModelCapabilities({ optionDescriptors: [] });
 const MAX_WORKSPACE_SNAPSHOTS = 32;
@@ -303,14 +303,17 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     Effect.flatMap((state) => options.stampIdentity(state.draft)),
   );
 
-  const quota = yield* makeAntigravityQuotaRefresh(options.probeUsage, (probed) =>
-    SubscriptionRef.update(metadata, (state) => ({
-      ...state,
-      draft: {
-        ...state.draft,
-        usageLimits: resolveUsageLimitsAfterProbe({ published: state.draft.usageLimits, probed }),
-      },
-    })),
+  const quota = yield* makeAntigravityQuotaRefresh(
+    options.probeUsage,
+    (probed) =>
+      SubscriptionRef.update(metadata, (state) => ({
+        ...state,
+        draft: {
+          ...state.draft,
+          usageLimits: resolveUsageLimitsAfterProbe({ published: state.draft.usageLimits, probed }),
+        },
+      })),
+    SubscriptionRef.get(metadata).pipe(Effect.map((state) => state.draft.usageLimits)),
   );
 
   const checkProvider = Effect.fn("checkAntigravityProvider")(function* () {
@@ -387,7 +390,9 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       const stored = deferFailure && state.draft.status === "ready" ? state : checked;
       return [checked, stored === state ? Option.none() : Option.some(stored)];
     });
-    if (initialized !== undefined) yield* quota.refresh;
+    if (initialized !== undefined) {
+      yield* quota.request((yield* AntigravityQuotaDemand) ? "demand" : "background");
+    }
     return yield* options.stampIdentity(next.draft);
   });
 
@@ -479,7 +484,9 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       return [draft.supportedRuntimeModes, next] as const;
     });
     yield* rememberRuntimeModes(previousModes, supportedRuntimeModes);
-    if (!before.draft.usageLimits || before.draft.usageLimits.unavailable) yield* quota.refresh;
+    if (!before.draft.usageLimits || before.draft.usageLimits.unavailable) {
+      yield* quota.request("background");
+    }
   });
 
   const onConfigOptionsUpdated = Effect.fn("AntigravityProvider.onConfigOptionsUpdated")(function* (
@@ -539,7 +546,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   });
 
   const clearAccountMetadata = Effect.fn("AntigravityProvider.clearAccountMetadata")(function* () {
-    yield* quota.cancel;
+    yield* quota.reset;
     if (!settings.enabled) return;
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
     const previousModes = yield* SubscriptionRef.modify(metadata, (state) => [
@@ -603,14 +610,24 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       : { ...snapshot, skills: resolvedSkills };
   });
 
+  // Status refreshes come from the user or a usage-limit failure; periodic checks call checkProvider
+  // directly. Only these may read quota right away.
+  const onDemand = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(Effect.provideService(AntigravityQuotaDemand, true));
   return {
-    snapshot: { ...managed, getSnapshot },
+    snapshot: {
+      ...managed,
+      getSnapshot,
+      refresh: onDemand(managed.refresh),
+      ...(managed.refreshUsage ? { refreshUsage: onDemand(managed.refreshUsage) } : {}),
+    },
+    onTurnSettled: quota.turnSettled,
     onSessionStarted,
     onConfigOptionsUpdated,
     onAvailableCommands,
     // The new sign-in may be another account. Clear and republish its limits so a failed read
     // cannot fall back to them; the next eligible read uses the new account.
-    onSignedIn: quota.cancel.pipe(
+    onSignedIn: quota.reset.pipe(
       Effect.andThen(
         SubscriptionRef.update(metadata, (state) => {
           const { usageLimits: _previousAccount, ...draft } = state.draft;

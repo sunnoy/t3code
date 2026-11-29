@@ -1,10 +1,5 @@
 import * as NodeUtil from "node:util";
-import type {
-  AntigravitySettings,
-  ServerProvider,
-  ServerProviderUsageLimits,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import type { AntigravitySettings, ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
   makeUnavailableUsageLimits,
   makeUsageLimits,
@@ -12,14 +7,11 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { PtyAdapter, PtyProcess } from "@t3tools/shared/PtyAdapter";
 import { appendTerminalOutput, EMPTY_TERMINAL_OUTPUT } from "@t3tools/shared/terminalOutput";
-import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as FiberHandle from "effect/FiberHandle";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -50,7 +42,6 @@ const GROUPS = {
 const RESET_UNITS = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1_000 } as const;
 const NETWORK_ENV =
   /^(PATH|LANG|LC_[A-Z_]+|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|SSL_CERT_FILE|SSL_CERT_DIR)$/i;
-const QUOTA_MIN_INTERVAL = Duration.toNanosUnsafe(Duration.minutes(5));
 const encodeQuotaSettings = Schema.encodeEffect(
   Schema.fromJsonString(
     Schema.Struct({
@@ -59,45 +50,6 @@ const encodeQuotaSettings = Schema.encodeEffect(
     }),
   ),
 );
-const PublishingUsage = Context.Reference<boolean>("t3/provider/AntigravityPublishingUsage", {
-  defaultValue: () => false,
-});
-
-export const makeAntigravityQuotaRefresh = Effect.fn("makeAntigravityQuotaRefresh")(function* (
-  probe: Effect.Effect<ServerProviderUsageLimits> | undefined,
-  apply: (limits: ServerProviderUsageLimits) => Effect.Effect<void>,
-) {
-  const active = yield* FiberHandle.make();
-  const republish = yield* Deferred.make<Effect.Effect<ServerProvider>>();
-  const scope = yield* Effect.scope;
-  const publish = Deferred.await(republish).pipe(
-    Effect.flatten,
-    Effect.provideService(PublishingUsage, true),
-  );
-  let lastAttempt: bigint | undefined;
-  return {
-    refresh: Effect.gen(function* () {
-      if (!probe || (yield* PublishingUsage)) return;
-      yield* FiberHandle.run(
-        active,
-        Effect.gen(function* () {
-          const now = yield* Clock.monotonicTimeNanos;
-          if (lastAttempt !== undefined && now - lastAttempt < QUOTA_MIN_INTERVAL) return;
-          // Record failed and cancelled attempts too. Every trigger shares this instance's slot.
-          lastAttempt = now;
-          yield* Effect.flatMap(probe, apply);
-          yield* publish.pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope));
-        }),
-        // Store the fiber before it starts so an account change can cancel it.
-        { onlyIfMissing: true, startImmediately: false },
-      );
-    }),
-    cancel: FiberHandle.clear(active),
-    publish,
-    setPublisher: (effect: Effect.Effect<ServerProvider>) => Deferred.succeed(republish, effect),
-  };
-});
-
 function quotaResetAt(line: string, now: number): string | undefined {
   const duration = line.match(/^Refreshes in <?((?:\d+[dhms]\s*)+)$/)?.[1];
   if (!duration) return undefined;
@@ -238,8 +190,8 @@ type QuotaSandboxPlatform = "linux" | "darwin";
 const isQuotaSandboxPlatform = (platform: NodeJS.Platform): platform is QuotaSandboxPlatform =>
   platform === "linux" || platform === "darwin";
 
-// Seatbelt matches resolved paths, so HOME_DIR must be the temp home's real path
-// (/private/var/folders/... rather than /var/folders/...).
+// Seatbelt matches resolved paths, so HOME_DIR must be the quota home's real path
+// (/private/var/... rather than /var/...).
 const MACOS_QUOTA_SANDBOX_PROFILE = [
   "(version 1)",
   "(allow default)",
@@ -248,17 +200,13 @@ const MACOS_QUOTA_SANDBOX_PROFILE = [
 ].join("\n");
 
 /**
- * The command that runs the standalone CLI with writes confined to `home`.
- * Linux mounts the instance login read-only over an empty file. macOS has no
- * bind mounts: `home` holds a symlink to the login, and the sandbox denies the
- * write through it, so a token refresh cannot touch the active ACP sign-in.
+ * The command that runs the standalone CLI with writes confined to `home`, the instance's
+ * persistent quota home. The CLI never sees the ACP sign-in itself, only its own copy.
  */
 export function antigravityQuotaSandboxCommand(input: {
   readonly platform: QuotaSandboxPlatform;
   readonly home: string;
   readonly workspace: string;
-  readonly loginPath: string;
-  readonly loginTarget: string;
   readonly executable: string;
 }): { readonly command: string; readonly args: ReadonlyArray<string> } {
   if (input.platform === "darwin") {
@@ -277,9 +225,6 @@ export function antigravityQuotaSandboxCommand(input: {
       "--bind",
       input.home,
       input.home,
-      "--ro-bind",
-      input.loginPath,
-      input.loginTarget,
       "--dev",
       "/dev",
       "--proc",
@@ -290,6 +235,36 @@ export function antigravityQuotaSandboxCommand(input: {
       input.executable,
     ],
   };
+}
+
+/** Per-instance home of the quota CLI, kept across reads (see `probeAntigravityCliQuota`). */
+export const ANTIGRAVITY_QUOTA_HOME = "antigravity-quota-home";
+// Written fresh by every CLI start; removed so the persistent home does not grow.
+const PER_RUN_RESIDUE = ["log", "crashes", "implicit", "history.jsonl", "cli.log"];
+
+const decodeQuotaLogin = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      token: Schema.Struct({
+        refresh_token: Schema.optional(Schema.String),
+        expiry: Schema.optional(Schema.String),
+      }),
+    }),
+  ),
+);
+
+/**
+ * True when the quota home must take the ACP sign-in again: it has none, it belongs to
+ * another sign-in (a different refresh token), or ACP holds a later access token.
+ */
+export function quotaLoginNeedsSync(acp: string, copy: string | undefined): boolean {
+  const source = Option.getOrUndefined(decodeQuotaLogin(acp))?.token;
+  const current = copy === undefined ? undefined : Option.getOrUndefined(decodeQuotaLogin(copy));
+  if (!source || !current) return true;
+  if (source.refresh_token !== current.token.refresh_token) return true;
+  const sourceExpiry = Date.parse(source.expiry ?? "");
+  const copyExpiry = Date.parse(current.token.expiry ?? "");
+  return !Number.isFinite(copyExpiry) || sourceExpiry > copyExpiry;
 }
 
 export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(function* (input: {
@@ -315,17 +290,31 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
     if (!(yield* fs.exists(loginPath))) return unsupported;
 
     const executable = yield* input.executable;
-    const home = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "t3-agy-usage-" }));
+    // One persistent home per instance, like a CLI installed on one machine: a fresh home per
+    // read made every read a new installation_id and a new OAuth refresh at Google.
+    const quotaHome = path.join(input.profileDirectory, ANTIGRAVITY_QUOTA_HOME);
+    yield* fs.makeDirectory(quotaHome, { recursive: true, mode: 0o700 });
+    const home = yield* fs.realPath(quotaHome);
     const cliDirectory = path.join(home, ".gemini", "antigravity-cli");
     const loginTarget = path.join(cliDirectory, loginName);
     const workspace = path.join(home, "workspace");
     const cliCache = path.join(cliDirectory, "cache");
-    yield* fs.makeDirectory(workspace);
+    const tmp = path.join(home, "tmp");
+    for (const name of PER_RUN_RESIDUE) {
+      yield* fs.remove(path.join(cliDirectory, name), { recursive: true, force: true });
+    }
+    yield* fs.remove(tmp, { recursive: true, force: true });
+    yield* fs.makeDirectory(workspace, { recursive: true });
     yield* fs.makeDirectory(cliCache, { recursive: true });
-    if (platform === "darwin") {
-      yield* fs.symlink(yield* fs.realPath(loginPath), loginTarget);
-    } else {
-      yield* fs.writeFileString(loginTarget, "", { mode: 0o600 });
+    yield* fs.makeDirectory(tmp, { recursive: true });
+    // The CLI refreshes and stores its own copy, so ACP's sign-in file is never written here.
+    const login = yield* fs.readFileString(loginPath);
+    const copy = (yield* fs.exists(loginTarget))
+      ? yield* fs.readFileString(loginTarget)
+      : undefined;
+    if (quotaLoginNeedsSync(login, copy)) {
+      yield* fs.writeFileString(`${loginTarget}.tmp`, login, { mode: 0o600 });
+      yield* fs.rename(`${loginTarget}.tmp`, loginTarget);
     }
     yield* fs.writeFileString(
       path.join(cliDirectory, "settings.json"),
@@ -334,8 +323,8 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
         trustedWorkspaces: [workspace],
       }),
     );
-    // ACP already owns sign-in. Prime only the disposable CLI's local wizard state so
-    // the quota subprocess does not show onboarding or submit data-use preferences.
+    // ACP already owns sign-in. Prime only the CLI's local wizard state so the quota
+    // subprocess does not show onboarding or submit data-use preferences.
     yield* fs.writeFileString(
       path.join(cliCache, "onboarding.json"),
       '{"onboardingComplete":true,"consumerOnboardingComplete":true,"enterpriseOnboardingComplete":true}',
@@ -344,16 +333,7 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
       Object.entries(input.environment).filter(([key]) => NETWORK_ENV.test(key)),
     );
 
-    // The standalone CLI has its own home layout. Give it only this instance's
-    // login and an isolated writable home, leaving the active ACP state untouched.
-    const sandbox = antigravityQuotaSandboxCommand({
-      platform,
-      home,
-      workspace,
-      loginPath,
-      loginTarget,
-      executable,
-    });
+    const sandbox = antigravityQuotaSandboxCommand({ platform, home, workspace, executable });
     let exited = false;
     const process = yield* Effect.acquireRelease(
       pty.spawn({
@@ -365,7 +345,7 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
         env: {
           ...env,
           HOME: home,
-          TMPDIR: home,
+          TMPDIR: tmp,
           TERM: "xterm-256color",
           // agy keeps Google sign-ins in the OS keyring unless forced onto profile files:
           // 1.5.12–1.5.15 check SSH_CONNECTION; 1.5.16+ checks AGY_CLI_FORCE_FILE_TOKEN_STORAGE.
