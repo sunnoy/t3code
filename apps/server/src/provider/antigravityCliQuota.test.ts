@@ -6,14 +6,14 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as Queue from "effect/Queue";
 import * as TestClock from "effect/testing/TestClock";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  ANTIGRAVITY_QUOTA_HOME,
   antigravityQuotaSandboxCommand,
-  makeAntigravityQuotaRefresh,
   parseAntigravityCliQuota,
   probeAntigravityCliQuota,
+  quotaLoginNeedsSync,
   readAntigravityQuotaTerminal,
 } from "./antigravityCliQuota.ts";
 
@@ -38,36 +38,6 @@ const report = [
 ];
 
 describe("Antigravity CLI quota report", () => {
-  effectIt.effect(
-    "keeps five minutes between attempts, including failed or cancelled attempts",
-    () =>
-      Effect.gen(function* () {
-        const attempts = yield* Queue.unbounded<void>();
-        const quota = yield* makeAntigravityQuotaRefresh(
-          Queue.offer(attempts, undefined).pipe(
-            Effect.as({
-              checkedAt: "2026-11-26T06:00:00.000Z",
-              windows: [],
-              unavailable: { reason: "probeFailed" as const },
-            }),
-          ),
-          () => Effect.void,
-        );
-        yield* quota.refresh;
-        yield* Queue.take(attempts);
-        yield* quota.cancel;
-        yield* TestClock.adjust("4 minutes");
-        yield* quota.refresh;
-        yield* TestClock.adjust("59 seconds");
-        yield* quota.refresh;
-        yield* Effect.yieldNow;
-        expect(yield* Queue.size(attempts)).toBe(0);
-        yield* TestClock.adjust("1 second");
-        yield* quota.refresh;
-        yield* Queue.take(attempts);
-      }),
-  );
-
   it("reads both model groups and converts displayed reset durations", () => {
     const windows = parseAntigravityCliQuota(report.join("\n"), now);
     expect(
@@ -252,64 +222,80 @@ describe("Antigravity CLI quota report", () => {
   effectIt.effect.each([
     { screen: report.join("\r\n"), reason: undefined },
     { screen: "Authentication required: refresh token has expired", reason: "unsupported" },
-  ])("probes an isolated profile with a read-only login, result $reason", ({ screen, reason }) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const profileDirectory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-agy-fixture-" });
-      const acpDirectory = path.join(profileDirectory, "antigravity-acp");
-      const loginPath = path.join(acpDirectory, "antigravity-oauth-token");
-      yield* fs.makeDirectory(acpDirectory);
-      yield* fs.writeFileString(loginPath, "synthetic-login");
+  ])(
+    "probes the instance's persistent quota home with its own login copy, result $reason",
+    ({ screen, reason }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const profileDirectory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-agy-fixture-" });
+        const acpDirectory = path.join(profileDirectory, "antigravity-acp");
+        const loginPath = path.join(acpDirectory, "antigravity-oauth-token");
+        yield* fs.makeDirectory(acpDirectory);
+        yield* fs.writeFileString(loginPath, "synthetic-login");
+        const cliDirectory = path.join(
+          profileDirectory,
+          ANTIGRAVITY_QUOTA_HOME,
+          ".gemini",
+          "antigravity-cli",
+        );
+        // A previous read left its installation and per-run logs behind.
+        yield* fs.makeDirectory(path.join(cliDirectory, "log"), { recursive: true });
+        yield* fs.writeFileString(path.join(cliDirectory, "installation_id"), "fixture-install");
 
-      const commands: Array<string> = [];
-      const spawn = (input: PtySpawnInput) =>
-        Effect.sync(() => {
-          expect(input.shell).toBe("bwrap");
-          const args = input.args ?? [];
-          const loginIndex = args.indexOf(loginPath);
-          expect(args[loginIndex - 1]).toBe("--ro-bind");
-          expect(args[loginIndex + 1]).toBe(
-            path.join(input.env.HOME!, ".gemini", "antigravity-cli", "antigravity-oauth-token"),
-          );
-          expect(input.env).toMatchObject({ AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1" });
-          expect(input.env.AGY_ACCESS_TOKEN).toBeUndefined();
-          let data: ((chunk: string) => void) | undefined;
-          return {
-            pid: 1,
-            write: (command) => {
-              commands.push(String(command));
-              queueMicrotask(() => data?.(screen));
-            },
-            resize: () => {},
-            kill: () => {},
-            onData: (listener) => {
-              data = listener;
-              queueMicrotask(() => data?.("? for shortcuts\r\n"));
-              return () => {
-                data = undefined;
-              };
-            },
-            onExit: () => () => {},
-          } satisfies PtyProcess;
+        const commands: Array<string> = [];
+        const home = yield* fs.realPath(path.join(profileDirectory, ANTIGRAVITY_QUOTA_HOME));
+        const homeLogin = path.join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token");
+        const spawn = (input: PtySpawnInput) =>
+          Effect.sync(() => {
+            expect(input.shell).toBe("bwrap");
+            expect(input.args).not.toContain(loginPath);
+            expect(input.env).toMatchObject({
+              HOME: home,
+              TMPDIR: path.join(home, "tmp"),
+              AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
+            });
+            expect(input.env.AGY_ACCESS_TOKEN).toBeUndefined();
+            let data: ((chunk: string) => void) | undefined;
+            return {
+              pid: 1,
+              write: (command) => {
+                commands.push(String(command));
+                queueMicrotask(() => data?.(screen));
+              },
+              resize: () => {},
+              kill: () => {},
+              onData: (listener) => {
+                data = listener;
+                queueMicrotask(() => data?.("? for shortcuts\r\n"));
+                return () => {
+                  data = undefined;
+                };
+              },
+              onExit: () => () => {},
+            } satisfies PtyProcess;
+          });
+
+        const limits = yield* probeAntigravityCliQuota({
+          profileDirectory,
+          authMethod: "oauth-personal",
+          executable: Effect.succeed("/fixture/agy"),
+          environment: { PATH: "/usr/bin", AGY_ACCESS_TOKEN: "unrelated-fixture-token" },
+          pty: { spawn },
         });
-
-      const limits = yield* probeAntigravityCliQuota({
-        profileDirectory,
-        authMethod: "oauth-personal",
-        executable: Effect.succeed("/fixture/agy"),
-        environment: { PATH: "/usr/bin", AGY_ACCESS_TOKEN: "unrelated-fixture-token" },
-        pty: { spawn },
-      });
-      expect(commands).toEqual(["/usage\r"]);
-      expect(limits.unavailable?.reason).toBe(reason);
-      expect(limits.windows).toHaveLength(reason ? 0 : 4);
-      expect(yield* fs.readFileString(loginPath)).toBe("synthetic-login");
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(NodeServices.layer),
-      Effect.provideService(HostProcess.Platform, "linux"),
-    ),
+        expect(commands).toEqual(["/usage\r"]);
+        expect(limits.unavailable?.reason).toBe(reason);
+        expect(limits.windows).toHaveLength(reason ? 0 : 4);
+        expect(yield* fs.readFileString(loginPath)).toBe("synthetic-login");
+        expect(yield* fs.readFileString(homeLogin)).toBe("synthetic-login");
+        const entries = yield* fs.readDirectory(path.dirname(homeLogin));
+        expect(entries).toContain("installation_id");
+        expect(entries).not.toContain("log");
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(NodeServices.layer),
+        Effect.provideService(HostProcess.Platform, "linux"),
+      ),
   );
 
   effectIt.effect("reports quota as unsupported for non-personal profiles", () =>
@@ -329,15 +315,12 @@ describe("Antigravity CLI quota report", () => {
   );
 
   const sandboxInput = {
-    home: "/private/var/folders/t3/t3-agy-usage-1",
-    workspace: "/private/var/folders/t3/t3-agy-usage-1/workspace",
-    loginPath: "/state/antigravity-acp/antigravity-oauth-token",
-    loginTarget:
-      "/private/var/folders/t3/t3-agy-usage-1/.gemini/antigravity-cli/antigravity-oauth-token",
+    home: "/private/state/antigravity-quota-home",
+    workspace: "/private/state/antigravity-quota-home/workspace",
     executable: "/managed/agy",
   };
 
-  it("confines the macOS CLI's writes to its temp home with sandbox-exec", () => {
+  it("confines the macOS CLI's writes to its quota home with sandbox-exec", () => {
     const { command, args } = antigravityQuotaSandboxCommand({
       ...sandboxInput,
       platform: "darwin",
@@ -349,19 +332,35 @@ describe("Antigravity CLI quota report", () => {
     expect(args.slice(4)).toEqual(["/managed/agy"]);
   });
 
-  it("mounts the Linux login read-only inside bubblewrap", () => {
+  it("makes only the quota home writable inside bubblewrap", () => {
     const { command, args } = antigravityQuotaSandboxCommand({
       ...sandboxInput,
       platform: "linux",
     });
     expect(command).toBe("bwrap");
-    const login = args.indexOf(sandboxInput.loginPath);
-    expect(args.slice(login - 1, login + 2)).toEqual([
+    expect(args.slice(1, 7)).toEqual([
       "--ro-bind",
-      sandboxInput.loginPath,
-      sandboxInput.loginTarget,
+      "/",
+      "/",
+      "--bind",
+      sandboxInput.home,
+      sandboxInput.home,
     ]);
     expect(args[args.indexOf("--chdir") + 1]).toBe(sandboxInput.workspace);
     expect(args.slice(args.indexOf("--") + 1)).toEqual(["/managed/agy"]);
+  });
+  const login = (refreshToken: string, expiry: string) =>
+    JSON.stringify({
+      token: { access_token: "a", refresh_token: refreshToken, expiry },
+      auth_method: "oauth-personal",
+    });
+
+  it("keeps the quota home's refreshed login for the same sign-in", () => {
+    const acp = login("r1", "2026-11-29T10:00:00Z");
+    expect(quotaLoginNeedsSync(acp, undefined)).toBe(true);
+    expect(quotaLoginNeedsSync(acp, "not json")).toBe(true);
+    expect(quotaLoginNeedsSync(acp, login("r1", "2026-11-29T12:00:00Z"))).toBe(false);
+    expect(quotaLoginNeedsSync(acp, login("r1", "2026-11-29T09:00:00Z"))).toBe(true);
+    expect(quotaLoginNeedsSync(acp, login("r2", "2026-11-29T12:00:00Z"))).toBe(true);
   });
 });

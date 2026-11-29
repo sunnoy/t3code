@@ -868,9 +868,10 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         };
         const usage = yield* Ref.make(limits);
         const harness = yield* makeHarness({ probeUsage: Ref.get(usage) });
-        const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
         yield* harness.initialize;
-        expect((yield* published)?.usageLimits).toEqual(limits);
+        // The first background read is spread over the following 45 seconds.
+        yield* TestClock.adjust("45 seconds");
+        expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toEqual(limits);
         // The second health check is the one the failed background read triggers.
         const checks = yield* Ref.make(0);
         const failedReadApplied = yield* Deferred.make<void>();
@@ -947,6 +948,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       });
       const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
       yield* harness.initialize;
+      yield* TestClock.adjust("45 seconds");
       yield* Deferred.await(readStarted);
       yield* harness.provider.onSessionStarted(started, "/workspace");
       yield* harness.provider.onSessionStarted(started, "/other");
@@ -974,14 +976,14 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         Deferred.succeed(oldReadStarted, undefined).pipe(Effect.andThen(Effect.never)),
       );
       const harness = yield* makeHarness({ probeUsage: Ref.get(usage).pipe(Effect.flatten) });
-      const published = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
       yield* harness.initialize;
+      yield* TestClock.adjust("45 seconds");
       yield* Deferred.await(oldReadStarted);
       yield* Ref.set(usage, Effect.succeed(newLimits));
       yield* harness.provider.onSignedIn;
-      yield* TestClock.adjust("5 minutes");
       yield* harness.provider.onSessionStarted(started);
-      expect((yield* published)?.usageLimits).toEqual(newLimits);
+      yield* TestClock.adjust("45 seconds");
+      expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toEqual(newLimits);
       // Switching again must not republish the previous account's limits, even if the read fails.
       const failed = {
         checkedAt: "2026-10-09T12:02:00.000Z",
@@ -989,20 +991,17 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         unavailable: { reason: "probeFailed" },
       } satisfies ServerProviderUsageLimits;
       yield* Ref.set(usage, Effect.succeed(failed));
-      const republished = yield* harness.nextPublish(
-        (snapshot) => snapshot.usageLimits?.unavailable?.reason === "probeFailed",
-      );
       yield* harness.provider.onSignedIn;
       expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toBeUndefined();
-      yield* TestClock.adjust("5 minutes");
       yield* harness.provider.onSessionStarted(started);
-      expect((yield* republished)?.usageLimits).toEqual(failed);
+      yield* TestClock.adjust("45 seconds");
+      expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toEqual(failed);
     }),
   );
 });
 
 it.layer(makeLayerTest(true))("Antigravity periodic health checks", (it) => {
-  it.effect("refreshes quota periodically while provider status is in demand", () =>
+  it.effect("health checks reread quota only once it reaches a randomized fallback age", () =>
     Effect.gen(function* () {
       const limits = {
         checkedAt: "2026-10-09T12:00:00.000Z",
@@ -1010,11 +1009,11 @@ it.layer(makeLayerTest(true))("Antigravity periodic health checks", (it) => {
       } satisfies ServerProviderUsageLimits;
       const usage = yield* Ref.make<ServerProviderUsageLimits>(limits);
       const harness = yield* makeHarness({ probeUsage: Ref.get(usage) });
-      const initial = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
       yield* harness.initialize;
       yield* harness.provider.onSessionStarted(started, "/workspace");
       yield* Ref.set(harness.probe, Effect.succeed(initializeResult));
-      expect((yield* initial)?.usageLimits).toEqual(limits);
+      yield* TestClock.adjust("45 seconds");
+      expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toEqual(limits);
 
       const expired = {
         checkedAt: "2026-10-09T12:05:00.000Z",
@@ -1024,6 +1023,8 @@ it.layer(makeLayerTest(true))("Antigravity periodic health checks", (it) => {
       yield* Ref.set(usage, expired);
       yield* TestClock.adjust("5 minutes");
       expect(yield* Ref.get(harness.probeCalls)).toBeGreaterThan(1);
+      expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toEqual(limits);
+      yield* TestClock.adjust("60 minutes");
       expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toEqual(expired);
     }),
   );
