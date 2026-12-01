@@ -1,230 +1,252 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import type { PtyProcess, PtySpawnInput } from "@t3tools/shared/PtyAdapter";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as TestClock from "effect/testing/TestClock";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { describe, expect, it } from "vite-plus/test";
 import {
   ANTIGRAVITY_QUOTA_HOME,
+  ANTIGRAVITY_QUOTA_PRINT_ARGS,
   antigravityQuotaSandboxCommand,
   parseAntigravityCliQuota,
   probeAntigravityCliQuota,
   quotaLoginNeedsSync,
-  readAntigravityQuotaTerminal,
+  readAntigravityQuotaProcess,
 } from "./antigravityCliQuota.ts";
 
-const now = Date.parse("2026-11-26T06:00:00Z");
-const report = [
-  "└ Models & Quota",
-  "GEMINI MODELS",
-  "  Weekly Limit Remaining",
-  "    [████░] 79%",
-  "    Refreshes in 4d 17h 22m",
-  "  Five Hour Limit Remaining",
-  "    [████░] 82%",
-  "    Refreshes in 23m",
-  "CLAUDE AND GPT MODELS",
-  "  Weekly Limit Remaining",
-  "    [█████] 100.00%",
-  "    Quota available",
-  "  Five Hour Limit Remaining",
-  "    [█████] 100%",
-  "    Quota available",
-  "  ↑/↓ Scroll · esc Close",
-];
+const jsonReport = JSON.stringify({
+  conversation_id: "",
+  status: "SUCCESS",
+  response: [
+    "Gemini Models\tWeekly Limit Remaining\t79%\t2026-11-30T23:22:00Z",
+    "Gemini Models\tFive Hour Limit Remaining\t82%\t2026-11-26T06:23:00Z",
+    "Claude and GPT models\tWeekly Limit Remaining\t100%\t1970-01-01T00:00:00Z",
+    "Claude and GPT models\tFive Hour Limit Remaining\t100%\t1970-01-01T00:00:00Z",
+  ].join("\n"),
+  duration_seconds: 0,
+  num_turns: 0,
+  usage: {
+    input_tokens: 0,
+    output_tokens: 0,
+    thinking_tokens: 0,
+    cache_read_tokens: 0,
+    total_tokens: 0,
+  },
+  command: {
+    name: "usage",
+    data: {
+      groups: [
+        {
+          name: "Gemini Models",
+          buckets: [
+            {
+              id: "gemini-weekly",
+              name: "Weekly Limit Remaining",
+              window: "weekly",
+              remaining_fraction: 0.785,
+              reset_time: "2026-11-30T23:22:00Z",
+            },
+            {
+              id: "gemini-5h",
+              name: "Five Hour Limit Remaining",
+              window: "5h",
+              remaining_fraction: 0.82,
+              reset_time: "2026-11-26T06:23:00Z",
+            },
+          ],
+        },
+        {
+          name: "Claude and GPT models",
+          buckets: [
+            {
+              id: "3p-weekly",
+              name: "Weekly Limit Remaining",
+              window: "weekly",
+              remaining_fraction: 1,
+              reset_time: "1970-01-01T00:00:00Z",
+            },
+            {
+              id: "3p-5h",
+              name: "Five Hour Limit Remaining",
+              window: "5h",
+              remaining_fraction: 1,
+            },
+            {
+              id: "disabled-bucket",
+              name: "Disabled",
+              window: "5h",
+              remaining_fraction: 0.5,
+              disabled: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
+});
+
+const encoder = new TextEncoder();
+
+function makeChildHandle(input: {
+  readonly stdout?: string;
+  readonly stderr?: string;
+  readonly exitCode?: number;
+  readonly hangExit?: boolean;
+}): ChildProcessSpawner.ChildProcessHandle {
+  const stdout = input.stdout ? Stream.make(encoder.encode(input.stdout)) : Stream.empty;
+  const stderr = input.stderr ? Stream.make(encoder.encode(input.stderr)) : Stream.empty;
+  return ChildProcessSpawner.makeHandle({
+    pid: ChildProcessSpawner.ProcessId(1),
+    stdin: Sink.drain,
+    stdout,
+    stderr,
+    all: Stream.merge(stdout, stderr),
+    getInputFd: () => Sink.drain,
+    getOutputFd: () => Stream.empty,
+    exitCode: input.hangExit
+      ? Effect.never
+      : Effect.succeed(ChildProcessSpawner.ExitCode(input.exitCode ?? 0)),
+    isRunning: Effect.succeed(Boolean(input.hangExit)),
+    kill: () => Effect.void,
+    unref: Effect.succeed(Effect.void),
+  });
+}
 
 describe("Antigravity CLI quota report", () => {
-  it("reads both model groups and converts displayed reset durations", () => {
-    const windows = parseAntigravityCliQuota(report.join("\n"), now);
+  it("parses structured JSON quota groups with fractional precision and skips disabled/epoch resets", () => {
+    const windows = parseAntigravityCliQuota(jsonReport);
+    expect(windows).not.toBeNull();
     expect(
-      windows.map(({ id, usedPercent, resetsAt, windowDurationMins }) => ({
+      windows!.map(({ id, label, kind, usedPercent, resetsAt, windowDurationMins }) => ({
         id,
-        usedPercent,
+        label,
+        kind,
+        usedPercent: Number(usedPercent.toFixed(2)),
         resetsAt,
         windowDurationMins,
       })),
     ).toEqual([
       {
         id: "gemini-weekly",
-        usedPercent: 21,
+        label: "Gemini Models · Weekly",
+        kind: "weekly",
+        usedPercent: 21.5,
         resetsAt: "2026-11-30T23:22:00.000Z",
         windowDurationMins: 10_080,
       },
       {
         id: "gemini-5h",
+        label: "Gemini Models · 5-hour",
+        kind: "session",
         usedPercent: 18,
         resetsAt: "2026-11-26T06:23:00.000Z",
         windowDurationMins: 300,
       },
-      { id: "3p-weekly", usedPercent: 0, resetsAt: undefined, windowDurationMins: 10_080 },
-      { id: "3p-5h", usedPercent: 0, resetsAt: undefined, windowDurationMins: 300 },
+      {
+        id: "3p-weekly",
+        label: "Claude and GPT models · Weekly",
+        kind: "weekly",
+        usedPercent: 0,
+        resetsAt: undefined,
+        windowDurationMins: 10_080,
+      },
+      {
+        id: "3p-5h",
+        label: "Claude and GPT models · 5-hour",
+        kind: "session",
+        usedPercent: 0,
+        resetsAt: undefined,
+        windowDurationMins: 300,
+      },
     ]);
   });
 
-  it("ignores unrelated output and invalid quota rows", () => {
-    expect(parseAntigravityCliQuota("Authentication required", now)).toEqual([]);
+  it("falls back to TSV response lines when command.data is absent", () => {
+    const tsvOnlyEnvelope = JSON.stringify({
+      status: "SUCCESS",
+      response: [
+        "Gemini Models\tWeekly Limit Remaining\t79%\t2026-11-30T23:22:00Z",
+        "Claude and GPT models\tFive Hour Limit Remaining\t100%\t1970-01-01T00:00:00Z",
+      ].join("\n"),
+    });
+    expect(parseAntigravityCliQuota(tsvOnlyEnvelope)).toEqual([
+      {
+        id: "gemini-weekly",
+        kind: "weekly",
+        label: "Gemini Models · Weekly",
+        usedPercent: 21,
+        windowDurationMins: 10_080,
+        resetsAt: "2026-11-30T23:22:00.000Z",
+      },
+      {
+        id: "3p-5h",
+        kind: "session",
+        label: "Claude and GPT models · 5-hour",
+        usedPercent: 0,
+        windowDurationMins: 300,
+      },
+    ]);
+  });
+
+  it("distinguishes authentication errors from unrelated or invalid output", () => {
     expect(
       parseAntigravityCliQuota(
-        ["Models & Quota", "GEMINI MODELS", "Weekly Limit Remaining", "[█████] 101%"].join("\n"),
-        now,
+        JSON.stringify({ status: "ERROR", error: "authentication required: invalid_grant" }),
+      ),
+    ).toBeNull();
+    expect(parseAntigravityCliQuota("Authentication required")).toBeNull();
+    expect(parseAntigravityCliQuota(JSON.stringify({ status: "ERROR", error: "network" }))).toEqual(
+      [],
+    );
+    expect(
+      parseAntigravityCliQuota(
+        JSON.stringify({
+          status: "SUCCESS",
+          command: {
+            name: "usage",
+            data: {
+              groups: [
+                {
+                  name: "Gemini Models",
+                  buckets: [{ id: "bad", window: "5h", remaining_fraction: 1.5 }],
+                },
+              ],
+            },
+          },
+        }),
       ),
     ).toEqual([]);
   });
 
-  effectIt.effect("waits for the prompt and for the quota panel to load", () =>
-    Effect.gen(function* () {
-      let receive: (data: string) => void = () => {};
-      const writes: string[] = [];
-      const terminal: PtyProcess = {
-        pid: 1,
-        write: (data) => {
-          writes.push(String(data));
-        },
-        resize: () => {},
-        kill: () => {},
-        onData: (listener) => {
-          receive = listener;
-          return () => {
-            receive = () => {};
-          };
-        },
-        onExit: () => () => {},
-      };
-      const result = yield* readAntigravityQuotaTerminal(terminal, () => now).pipe(
-        Effect.forkChild({ startImmediately: true }),
-      );
-      receive("Signing in...");
-      expect(writes).toEqual([]);
-      receive("\u001b[2J\u001b[1;1H? for short");
-      receive("cuts\r\n");
-      expect(writes).toEqual(["/usage\r"]);
-      receive("\u001b[2J\u001b[H└ Models & Quota\r\nLoading...\r\n  ↑/↓ Scroll · esc Close");
-      receive("\u001b[2J\u001b[H" + report.slice(0, -1).join("\r\n"));
-      receive("\r\n" + report.at(-1));
-      expect(yield* Fiber.join(result)).toHaveLength(4);
-    }),
-  );
-
-  effectIt.effect("replies to split DA2 terminal probes and waits for all quota groups", () =>
-    Effect.gen(function* () {
-      let receive: (data: string) => void = () => {};
-      const writes: string[] = [];
-      const terminal: PtyProcess = {
-        pid: 1,
-        write: (data) => {
-          writes.push(String(data));
-        },
-        resize: () => {},
-        kill: () => {},
-        onData: (listener) => {
-          receive = listener;
-          return () => {
-            receive = () => {};
-          };
-        },
-        onExit: () => () => {},
-      };
-      const result = yield* readAntigravityQuotaTerminal(terminal, () => now).pipe(
-        Effect.forkChild({ startImmediately: true }),
-      );
-      // macOS agy blocks on /dev/tty after emitting CSI > c until the terminal answers DA2.
-      receive("\u001b[");
-      receive(">c");
-      expect(writes).toEqual(["\u001b[>0;0;0c"]);
-      receive("? for shortcuts\r\n");
-      expect(writes).toEqual(["\u001b[>0;0;0c", "/usage\r"]);
-      // Loading frame puts esc Close on screen before the loaded panel streams in two chunks.
-      receive("\u001b[2J\u001b[H└ Models & Quota\r\nLoading...\r\n  ↑/↓ Scroll · esc Close");
-      receive("\u001b[H" + report.slice(0, 9).join("\r\n"));
-      receive("\r\n" + report.slice(9).join("\r\n"));
-      expect(yield* Fiber.join(result)).toHaveLength(4);
-    }),
-  );
-
-  effectIt.effect("settles a smaller window set after 200ms when no other group arrives", () =>
-    Effect.gen(function* () {
-      let receive: (data: string) => void = () => {};
-      const terminal: PtyProcess = {
-        pid: 1,
-        write: () => {},
-        resize: () => {},
-        kill: () => {},
-        onData: (listener) => {
-          receive = listener;
-          return () => {
-            receive = () => {};
-          };
-        },
-        onExit: () => () => {},
-      };
-      const result = yield* readAntigravityQuotaTerminal(terminal, () => now).pipe(
-        Effect.forkChild({ startImmediately: true }),
-      );
-      receive("? for shortcuts\r\n");
-      receive([...report.slice(0, 9), report.at(-1)!].join("\r\n"));
-      yield* TestClock.adjust("200 millis");
-      expect(yield* Fiber.join(result)).toHaveLength(2);
-    }),
-  );
-
   effectIt.effect(
-    "allows a transient login prompt during token refresh and fails when it persists",
+    "aborts immediately when stderr prints an interactive authentication prompt",
     () =>
       Effect.gen(function* () {
-        let receive: (data: string) => void = () => {};
-        const writes: string[] = [];
-        const terminal: PtyProcess = {
-          pid: 1,
-          write: (data) => {
-            writes.push(String(data));
-          },
-          resize: () => {},
-          kill: () => {},
-          onData: (listener) => {
-            receive = listener;
-            return () => {
-              receive = () => {};
-            };
-          },
-          onExit: () => () => {},
-        };
-
-        // Transient login prompt while an expired access token refreshes in the background.
-        const refreshed = yield* readAntigravityQuotaTerminal(terminal, () => now).pipe(
-          Effect.forkChild({ startImmediately: true }),
-        );
-        receive(
-          "Welcome to the Antigravity CLI. You are currently not signed in.\r\nSelect login method:\r\n",
-        );
-        yield* TestClock.adjust("1 second");
-        receive("\u001b[2J\u001b[H? for shortcuts\r\n");
-        expect(writes).toEqual(["/usage\r"]);
-        yield* TestClock.adjust("8 seconds");
-        receive("\u001b[2J\u001b[H" + report.join("\r\n"));
-        expect(yield* Fiber.join(refreshed)).toHaveLength(4);
-
-        // Persistent login prompt with no interactive prompt -> treat as auth required.
-        const signedOut = yield* readAntigravityQuotaTerminal(terminal, () => now).pipe(
-          Effect.forkChild({ startImmediately: true }),
-        );
-        receive(
-          "Welcome to the Antigravity CLI. You are currently not signed in.\r\nSelect login method:\r\n",
-        );
-        yield* TestClock.adjust("8 seconds");
-        expect(yield* Fiber.join(signedOut)).toBeNull();
+        const child = makeChildHandle({
+          stderr:
+            "Authentication required. Please visit the URL to log in:\n  https://accounts.google.com/o/oauth2/auth\nWaiting for authentication (timeout 60s)...\n",
+          hangExit: true,
+        });
+        expect(yield* readAntigravityQuotaProcess(child)).toBeNull();
       }),
   );
 
   effectIt.effect.each([
-    { screen: report.join("\r\n"), reason: undefined },
-    { screen: "Authentication required: refresh token has expired", reason: "unsupported" },
+    { stdout: jsonReport, stderr: "", exitCode: 0, reason: undefined },
+    {
+      stdout: "",
+      stderr: "Authentication required: refresh token has expired\n",
+      exitCode: 1,
+      reason: "unsupported",
+    },
   ])(
-    "probes the instance's persistent quota home with its own login copy, result $reason",
-    ({ screen, reason }) =>
+    "probes the instance's persistent quota home in headless print mode, result $reason",
+    ({ stdout, stderr, exitCode, reason }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -243,47 +265,37 @@ describe("Antigravity CLI quota report", () => {
         yield* fs.makeDirectory(path.join(cliDirectory, "log"), { recursive: true });
         yield* fs.writeFileString(path.join(cliDirectory, "installation_id"), "fixture-install");
 
-        const commands: Array<string> = [];
         const home = yield* fs.realPath(path.join(profileDirectory, ANTIGRAVITY_QUOTA_HOME));
         const homeLogin = path.join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token");
-        const spawn = (input: PtySpawnInput) =>
+        const spawner = ChildProcessSpawner.make((command) =>
           Effect.sync(() => {
-            expect(input.shell).toBe("bwrap");
-            expect(input.args).not.toContain(loginPath);
-            expect(input.env).toMatchObject({
+            if (!ChildProcess.isStandardCommand(command)) {
+              throw new Error("Expected standard command");
+            }
+            expect(command.command).toBe("bwrap");
+            expect(command.args).not.toContain(loginPath);
+            expect(command.args.slice(-ANTIGRAVITY_QUOTA_PRINT_ARGS.length)).toEqual([
+              ...ANTIGRAVITY_QUOTA_PRINT_ARGS,
+            ]);
+            expect(command.options.stdin).toBe("ignore");
+            expect(command.options.extendEnv).toBe(false);
+            expect(command.options.env).toMatchObject({
               HOME: home,
               TMPDIR: path.join(home, "tmp"),
+              TERM: "dumb",
               AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
             });
-            expect(input.env.AGY_ACCESS_TOKEN).toBeUndefined();
-            let data: ((chunk: string) => void) | undefined;
-            return {
-              pid: 1,
-              write: (command) => {
-                commands.push(String(command));
-                queueMicrotask(() => data?.(screen));
-              },
-              resize: () => {},
-              kill: () => {},
-              onData: (listener) => {
-                data = listener;
-                queueMicrotask(() => data?.("? for shortcuts\r\n"));
-                return () => {
-                  data = undefined;
-                };
-              },
-              onExit: () => () => {},
-            } satisfies PtyProcess;
-          });
+            expect(command.options.env?.AGY_ACCESS_TOKEN).toBeUndefined();
+            return makeChildHandle({ stdout, stderr, exitCode });
+          }),
+        );
 
         const limits = yield* probeAntigravityCliQuota({
           profileDirectory,
           authMethod: "oauth-personal",
           executable: Effect.succeed("/fixture/agy"),
           environment: { PATH: "/usr/bin", AGY_ACCESS_TOKEN: "unrelated-fixture-token" },
-          pty: { spawn },
-        });
-        expect(commands).toEqual(["/usage\r"]);
+        }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
         expect(limits.unavailable?.reason).toBe(reason);
         expect(limits.windows).toHaveLength(reason ? 0 : 4);
         expect(yield* fs.readFileString(loginPath)).toBe("synthetic-login");
@@ -300,13 +312,13 @@ describe("Antigravity CLI quota report", () => {
 
   effectIt.effect("reports quota as unsupported for non-personal profiles", () =>
     Effect.gen(function* () {
+      const spawner = ChildProcessSpawner.make(() => Effect.die("unexpected quota spawn"));
       const limits = yield* probeAntigravityCliQuota({
         profileDirectory: "/fixture/antigravity",
         authMethod: "gemini-api-key",
         executable: Effect.die("unexpected quota executable"),
         environment: {},
-        pty: { spawn: () => Effect.die("unexpected quota terminal") },
-      });
+      }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
       expect(limits).toMatchObject({ windows: [], unavailable: { reason: "unsupported" } });
     }).pipe(
       Effect.provide(NodeServices.layer),
@@ -329,7 +341,7 @@ describe("Antigravity CLI quota report", () => {
     expect(args.slice(0, 2)).toEqual(["-D", `HOME_DIR=${sandboxInput.home}`]);
     expect(args[3]).toContain("(deny file-write*)");
     expect(args[3]).toContain('(subpath (param "HOME_DIR"))');
-    expect(args.slice(4)).toEqual(["/managed/agy"]);
+    expect(args.slice(4)).toEqual(["/managed/agy", ...ANTIGRAVITY_QUOTA_PRINT_ARGS]);
   });
 
   it("makes only the quota home writable inside bubblewrap", () => {
@@ -347,8 +359,12 @@ describe("Antigravity CLI quota report", () => {
       sandboxInput.home,
     ]);
     expect(args[args.indexOf("--chdir") + 1]).toBe(sandboxInput.workspace);
-    expect(args.slice(args.indexOf("--") + 1)).toEqual(["/managed/agy"]);
+    expect(args.slice(args.indexOf("--") + 1)).toEqual([
+      "/managed/agy",
+      ...ANTIGRAVITY_QUOTA_PRINT_ARGS,
+    ]);
   });
+
   const login = (refreshToken: string, expiry: string) =>
     JSON.stringify({
       token: { access_token: "a", refresh_token: refreshToken, expiry },

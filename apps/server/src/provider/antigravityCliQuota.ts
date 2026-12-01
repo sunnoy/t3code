@@ -1,47 +1,46 @@
-import * as NodeUtil from "node:util";
 import type { AntigravitySettings, ServerProviderUsageWindow } from "@t3tools/contracts";
+import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
 import {
   makeUnavailableUsageLimits,
   makeUsageLimits,
 } from "@t3tools/provider-core/server/usageLimits";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import type { PtyAdapter, PtyProcess } from "@t3tools/shared/PtyAdapter";
-import { appendTerminalOutput, EMPTY_TERMINAL_OUTPUT } from "@t3tools/shared/terminalOutput";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type { AntigravityInstallationError } from "./AntigravityInstallation.ts";
 
-const CLI_WINDOW = /^(Five Hour|Weekly) Limit Remaining$/i;
+export const ANTIGRAVITY_QUOTA_PRINT_ARGS = [
+  "-p",
+  "/usage",
+  "--output-format",
+  "json",
+  "--print-timeout",
+  "15s",
+] as const;
+
+const MAX_STDOUT_BYTES = 128 * 1024;
+const MAX_STDERR_BYTES = 32 * 1024;
+const PROBE_FORCE_KILL_AFTER = "1 second";
 const AUTH_REQUIRED =
-  /\b(?:authentication required|sign in again|please (?:log|sign) in|invalid_grant|(?:access|refresh) token (?:has expired|is expired))\b/i;
-// An expired access token briefly renders the unauthenticated login prompt while agy refreshes
-// in the background; only treat it as signed-out if the interactive prompt never arrives.
-const LOGIN_PROMPT = /\b(?:not signed in|select login method)\b/i;
-const LOGIN_PROMPT_SETTLE = Duration.seconds(8);
-// agy sends a Secondary Device Attributes query (CSI > c) to detect Apple Terminal when
-// SSH_CONNECTION is set. On macOS, node-pty attaches a controlling /dev/tty whose blocking
-// read never times out unless the host replies, deadlocking startup until the probe times out.
-const DA2_QUERY = /\u001b\[>0?c/;
-const DA2_RESPONSE = "\u001b[>0;0;0c";
-const EXPECTED_WINDOW_COUNT = 4;
-const PARTIAL_PANEL_SETTLE = Duration.millis(200);
-const PERCENT = /^\[.*\]\s+(\d{1,3}(?:\.\d+)?)%$/;
-const GROUPS = {
-  "gemini models": { id: "gemini", label: "Gemini Models" },
-  "claude and gpt models": { id: "3p", label: "Claude and GPT models" },
-} as const;
-const RESET_UNITS = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1_000 } as const;
+  /\b(?:authentication required|waiting for authentication|sign in again|please (?:log|sign) in|invalid_grant|(?:access|refresh) token (?:has expired|is expired)|not signed in|select login method)\b/i;
+const TSV_WINDOW = /^(Five Hour|Weekly) Limit Remaining$/i;
+const TSV_PERCENT = /^(\d{1,3}(?:\.\d+)?)%$/;
+const WINDOW_DURATION_MINS = new Map<string, number>([
+  ["5h", 5 * 60],
+  ["weekly", 7 * 24 * 60],
+]);
 const NETWORK_ENV =
   /^(PATH|LANG|LC_[A-Z_]+|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|SSL_CERT_FILE|SSL_CERT_DIR)$/i;
+
 const encodeQuotaSettings = Schema.encodeEffect(
   Schema.fromJsonString(
     Schema.Struct({
@@ -50,44 +49,104 @@ const encodeQuotaSettings = Schema.encodeEffect(
     }),
   ),
 );
-function quotaResetAt(line: string, now: number): string | undefined {
-  const duration = line.match(/^Refreshes in <?((?:\d+[dhms]\s*)+)$/)?.[1];
-  if (!duration) return undefined;
-  let milliseconds = 0;
-  for (const match of duration.matchAll(/(\d+)([dhms])/g)) {
-    milliseconds += Number(match[1]) * RESET_UNITS[match[2] as keyof typeof RESET_UNITS];
-  }
-  const reset = DateTime.make(now + milliseconds);
-  return reset._tag === "Some" ? DateTime.formatIso(reset.value) : undefined;
+
+const CliUsageBucket = Schema.Struct({
+  id: Schema.NonEmptyString,
+  name: Schema.optional(Schema.String),
+  window: Schema.optional(Schema.String),
+  remaining_fraction: Schema.optional(Schema.Number),
+  reset_time: Schema.optional(Schema.String),
+  disabled: Schema.optional(Schema.Boolean),
+});
+
+const CliUsageGroup = Schema.Struct({
+  name: Schema.optional(Schema.String),
+  buckets: Schema.optional(Schema.Array(CliUsageBucket)),
+});
+
+const CliUsageEnvelope = Schema.Struct({
+  status: Schema.optional(Schema.String),
+  response: Schema.optional(Schema.String),
+  error: Schema.optional(Schema.String),
+  command: Schema.optional(
+    Schema.Struct({
+      name: Schema.optional(Schema.String),
+      data: Schema.optional(
+        Schema.Struct({
+          groups: Schema.optional(Schema.Array(CliUsageGroup)),
+        }),
+      ),
+    }),
+  ),
+});
+
+const decodeCliUsageEnvelope = Schema.decodeUnknownOption(Schema.fromJsonString(CliUsageEnvelope));
+
+function parseResetIso(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const parsed = DateTime.make(value);
+  if (Option.isNone(parsed)) return undefined;
+  // The CLI uses Unix epoch when a quota window has no reset.
+  return DateTime.toEpochMillis(parsed.value) > 0 ? DateTime.formatIso(parsed.value) : undefined;
 }
 
-export function parseAntigravityCliQuota(screen: string, now: number): ServerProviderUsageWindow[] {
-  const lines = screen.split("\n").map((line) => line.trim());
-  const heading = lines.findLastIndex((line) =>
-    /^(?:└\s+)?(?:Models & Quota|Quota & Credits)$/i.test(line),
-  );
-  if (heading === -1) return [];
+function parseAntigravityCliQuotaGroups(
+  groups: ReadonlyArray<typeof CliUsageGroup.Type>,
+): ServerProviderUsageWindow[] {
   const windows = new Map<string, ServerProviderUsageWindow>();
-  let group: (typeof GROUPS)[keyof typeof GROUPS] | undefined;
-  for (let index = heading + 1; index < lines.length; index += 1) {
-    const line = lines[index]!;
-    const groupName = line.toLowerCase();
-    if (Object.hasOwn(GROUPS, groupName)) {
-      group = GROUPS[groupName as keyof typeof GROUPS];
-      continue;
+  for (const group of groups) {
+    const family = group.name?.trim();
+    for (const bucket of group.buckets ?? []) {
+      if (bucket.disabled) continue;
+      const remaining = bucket.remaining_fraction;
+      if (
+        remaining === undefined ||
+        !Number.isFinite(remaining) ||
+        remaining < 0 ||
+        remaining > 1
+      ) {
+        continue;
+      }
+      const weekly = bucket.window === "weekly";
+      const session = bucket.window === "5h";
+      const windowDurationMins = WINDOW_DURATION_MINS.get(bucket.window ?? "");
+      const resetsAt = parseResetIso(bucket.reset_time);
+      windows.set(bucket.id, {
+        id: bucket.id,
+        kind: weekly ? "weekly" : session ? "session" : "other",
+        label: `${family || bucket.id} · ${weekly ? "Weekly" : session ? "5-hour" : bucket.name?.trim() || "Quota"}`,
+        usedPercent: (1 - remaining) * 100,
+        ...(windowDurationMins === undefined ? {} : { windowDurationMins }),
+        ...(resetsAt === undefined ? {} : { resetsAt }),
+      });
     }
-    const window = line.match(CLI_WINDOW)?.[1];
-    const percent = lines[index + 1]?.match(PERCENT)?.[1];
-    if (!group || !window || percent === undefined) continue;
+  }
+  return [...windows.values()];
+}
+
+function parseAntigravityCliQuotaTsv(text: string): ServerProviderUsageWindow[] {
+  const windows = new Map<string, ServerProviderUsageWindow>();
+  for (const line of text.trim().split(/\r?\n/)) {
+    const [group, interval, remaining, reset, ...extra] = line.split("\t");
+    const window = interval?.match(TSV_WINDOW)?.[1];
+    const percent = remaining?.match(TSV_PERCENT)?.[1];
+    if (!group || !window || percent === undefined || !reset || extra.length > 0) continue;
     const left = Number(percent);
-    if (left > 100) continue;
-    const resetsAt = quotaResetAt(lines[index + 2] ?? "", now);
+    if (!Number.isFinite(left) || left < 0 || left > 100) continue;
+    const resetsAt = parseResetIso(reset);
+    if (resetsAt === undefined && !Number.isFinite(Date.parse(reset))) continue;
     const weekly = window.toLowerCase() === "weekly";
-    const id = `${group.id}-${weekly ? "weekly" : "5h"}`;
+    const family =
+      group === "Gemini Models"
+        ? "gemini"
+        : group === "Claude and GPT models"
+          ? "3p"
+          : group.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const id = `${family}-${weekly ? "weekly" : "5h"}`;
     windows.set(id, {
       id,
       kind: weekly ? "weekly" : "session",
-      label: `${group.label} · ${weekly ? "Weekly" : "5-hour"}`,
+      label: `${group} · ${weekly ? "Weekly" : "5-hour"}`,
       usedPercent: 100 - left,
       windowDurationMins: weekly ? 7 * 24 * 60 : 5 * 60,
       ...(resetsAt === undefined ? {} : { resetsAt }),
@@ -96,93 +155,66 @@ export function parseAntigravityCliQuota(screen: string, now: number): ServerPro
   return [...windows.values()];
 }
 
-export const readAntigravityQuotaTerminal = Effect.fn("readAntigravityQuotaTerminal")(function* (
-  process: PtyProcess,
-  now: () => number,
+/**
+ * Parses `agy -p /usage --output-format json` stdout into quota windows.
+ * Returns `null` when the CLI reports that re-authentication is required.
+ */
+export function parseAntigravityCliQuota(stdout: string): ServerProviderUsageWindow[] | null {
+  const trimmed = stdout.trim();
+  if (!trimmed) return [];
+  const envelope = decodeCliUsageEnvelope(trimmed);
+  if (Option.isSome(envelope)) {
+    const parsed = envelope.value;
+    if (parsed.status === "ERROR") {
+      return AUTH_REQUIRED.test(parsed.error ?? "") ? null : [];
+    }
+    if (parsed.command?.name === "usage" && parsed.command.data?.groups) {
+      const windows = parseAntigravityCliQuotaGroups(parsed.command.data.groups);
+      if (windows.length > 0) return windows;
+    }
+    return parseAntigravityCliQuotaTsv(parsed.response ?? "");
+  }
+  if (AUTH_REQUIRED.test(trimmed)) return null;
+  return parseAntigravityCliQuotaTsv(trimmed);
+}
+
+/**
+ * Reads `agy -p /usage --output-format json` from a spawned child process.
+ * Unauthenticated CLI runs block on stderr for 60s waiting for an auth code even with stdin closed,
+ * so seeing an auth prompt on stderr terminates early instead of waiting for the probe timeout.
+ */
+export const readAntigravityQuotaProcess = Effect.fn("readAntigravityQuotaProcess")(function* (
+  child: ChildProcessSpawner.ChildProcessHandle,
 ) {
-  return yield* Effect.scoped(
-    Effect.gen(function* () {
-      const done = yield* Deferred.make<ServerProviderUsageWindow[] | null>();
-      const sawLoginPrompt = yield* Deferred.make<void>();
-      const partial = yield* Queue.unbounded<ServerProviderUsageWindow[]>();
-      let output = EMPTY_TERMINAL_OUTPUT;
-      let rawTail = "";
-      let repliedDa2 = false;
-      let requested = false;
-      let partialWindows: ServerProviderUsageWindow[] = [];
-      let finished = false;
-      let removeExit = () => {};
-      const complete = (windows: ServerProviderUsageWindow[] | null) => {
-        if (finished) return;
-        finished = true;
-        removeData();
-        removeExit();
-        Deferred.doneUnsafe(done, Exit.succeed(windows));
-      };
-      const removeData = process.onData((chunk) => {
-        rawTail = (rawTail + chunk).slice(-32);
-        if (!repliedDa2 && DA2_QUERY.test(rawTail)) {
-          repliedDa2 = true;
-          try {
-            process.write(DA2_RESPONSE);
-          } catch {
-            complete([]);
-            return;
-          }
-        }
-        output = appendTerminalOutput(output, chunk, 16 * 1024);
-        const screen = NodeUtil.stripVTControlCharacters(output.text);
-        if (AUTH_REQUIRED.test(screen)) {
-          complete(null);
-        } else if (!requested && /^\? for shortcuts\b/m.test(screen)) {
-          requested = true;
-          try {
-            process.write("/usage\r");
-          } catch {
-            complete([]);
-          }
-        } else if (!requested && LOGIN_PROMPT.test(screen)) {
-          Deferred.doneUnsafe(sawLoginPrompt, Exit.void);
-        } else if (requested && /\besc Close\b/i.test(screen)) {
-          // AGY renders the close hint while the quota request is still loading, and later
-          // redraws top-to-bottom across multiple PTY chunks while the old close hint can still
-          // sit below. Complete immediately once all expected groups arrive; otherwise let the
-          // remaining chunks of the same frame land before accepting a smaller window set.
-          const windows = parseAntigravityCliQuota(screen, now());
-          if (windows.length >= EXPECTED_WINDOW_COUNT) {
-            complete(windows);
-          } else if (windows.length > 0) {
-            partialWindows = windows;
-            Queue.offerUnsafe(partial, windows);
-          }
-        }
-      });
-      removeExit = process.onExit(() => complete(partialWindows));
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          finished = true;
-          removeData();
-          removeExit();
-        }),
-      );
-      const settlePartial = Effect.gen(function* () {
-        let latest = yield* Queue.take(partial);
-        while (true) {
-          const next = yield* Queue.take(partial).pipe(Effect.timeoutOption(PARTIAL_PANEL_SETTLE));
-          if (Option.isNone(next)) return latest;
-          latest = next.value;
-        }
-      });
-      const loginPromptTimeout = Deferred.await(sawLoginPrompt).pipe(
-        Effect.andThen(Effect.sleep(LOGIN_PROMPT_SETTLE)),
-        Effect.andThen(Effect.suspend(() => (requested ? Effect.never : Effect.succeed(null)))),
-      );
-      return yield* Effect.raceFirst(
-        Deferred.await(done),
-        Effect.raceFirst(settlePartial, loginPromptTimeout),
-      );
+  const authPrompted = yield* Deferred.make<null>();
+  const stderrDecoder = new TextDecoder();
+  let stderrTail = "";
+  const watchedStderr = child.stderr.pipe(
+    Stream.tap((chunk) =>
+      Effect.suspend(() => {
+        stderrTail = (stderrTail + stderrDecoder.decode(chunk, { stream: true })).slice(-4096);
+        return AUTH_REQUIRED.test(stderrTail)
+          ? Deferred.succeed(authPrompted, null).pipe(Effect.asVoid)
+          : Effect.void;
+      }),
+    ),
+  );
+  const completed = Effect.all(
+    [
+      collectUint8StreamText({ stream: child.stdout, maxBytes: MAX_STDOUT_BYTES }),
+      collectUint8StreamText({ stream: watchedStderr, maxBytes: MAX_STDERR_BYTES }),
+      child.exitCode.pipe(Effect.map(Number)),
+    ],
+    { concurrency: "unbounded" },
+  ).pipe(
+    Effect.map(([stdout, stderr, exitCode]): ServerProviderUsageWindow[] | null => {
+      if (AUTH_REQUIRED.test(stderr.text)) return null;
+      const parsed = stdout.truncated ? [] : parseAntigravityCliQuota(stdout.text);
+      if (parsed === null) return null;
+      return exitCode === 0 ? parsed : [];
     }),
   );
+  return yield* Effect.raceFirst(completed, Deferred.await(authPrompted));
 });
 
 type QuotaSandboxPlatform = "linux" | "darwin";
@@ -200,19 +232,28 @@ const MACOS_QUOTA_SANDBOX_PROFILE = [
 ].join("\n");
 
 /**
- * The command that runs the standalone CLI with writes confined to `home`, the instance's
- * persistent quota home. The CLI never sees the ACP sign-in itself, only its own copy.
+ * The command that runs the standalone CLI in headless print mode with writes confined to `home`,
+ * the instance's persistent quota home. The CLI never sees the ACP sign-in itself, only its copy.
  */
 export function antigravityQuotaSandboxCommand(input: {
   readonly platform: QuotaSandboxPlatform;
   readonly home: string;
   readonly workspace: string;
   readonly executable: string;
+  readonly args?: ReadonlyArray<string>;
 }): { readonly command: string; readonly args: ReadonlyArray<string> } {
+  const cliArgs = input.args ?? ANTIGRAVITY_QUOTA_PRINT_ARGS;
   if (input.platform === "darwin") {
     return {
       command: "/usr/bin/sandbox-exec",
-      args: ["-D", `HOME_DIR=${input.home}`, "-p", MACOS_QUOTA_SANDBOX_PROFILE, input.executable],
+      args: [
+        "-D",
+        `HOME_DIR=${input.home}`,
+        "-p",
+        MACOS_QUOTA_SANDBOX_PROFILE,
+        input.executable,
+        ...cliArgs,
+      ],
     };
   }
   return {
@@ -233,6 +274,7 @@ export function antigravityQuotaSandboxCommand(input: {
       input.workspace,
       "--",
       input.executable,
+      ...cliArgs,
     ],
   };
 }
@@ -272,19 +314,18 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
   readonly authMethod: AntigravitySettings["authMethod"];
   readonly executable: Effect.Effect<string, AntigravityInstallationError, Scope.Scope>;
   readonly environment: NodeJS.ProcessEnv;
-  readonly pty: PtyAdapter["Service"] | undefined;
 }) {
   const started = yield* DateTime.now;
   const checkedAt = DateTime.formatIso(started);
   const unsupported = makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
   const platform = yield* HostProcess.Platform;
-  if (input.authMethod !== "oauth-personal" || !isQuotaSandboxPlatform(platform) || !input.pty) {
+  if (input.authMethod !== "oauth-personal" || !isQuotaSandboxPlatform(platform)) {
     return unsupported;
   }
-  const pty = input.pty;
   return yield* Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const loginName = "antigravity-oauth-token";
     const loginPath = path.join(input.profileDirectory, "antigravity-acp", loginName);
     if (!(yield* fs.exists(loginPath))) return unsupported;
@@ -334,19 +375,18 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
     );
 
     const sandbox = antigravityQuotaSandboxCommand({ platform, home, workspace, executable });
-    let exited = false;
-    const process = yield* Effect.acquireRelease(
-      pty.spawn({
-        shell: sandbox.command,
-        args: [...sandbox.args],
+    const child = yield* spawner.spawn(
+      ChildProcess.make(sandbox.command, [...sandbox.args], {
         cwd: workspace,
-        cols: 148,
-        rows: 42,
+        stdin: "ignore",
+        extendEnv: false,
+        shell: false,
+        forceKillAfter: PROBE_FORCE_KILL_AFTER,
         env: {
           ...env,
           HOME: home,
           TMPDIR: tmp,
-          TERM: "xterm-256color",
+          TERM: "dumb",
           // agy keeps Google sign-ins in the OS keyring unless forced onto profile files:
           // 1.5.12–1.5.15 check SSH_CONNECTION; 1.5.16+ checks AGY_CLI_FORCE_FILE_TOKEN_STORAGE.
           SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0",
@@ -355,16 +395,8 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
           BROWSER: "/bin/false",
         },
       }),
-      (process) =>
-        Effect.sync(() => {
-          if (!exited) process.kill("SIGKILL");
-        }).pipe(Effect.ignoreCause),
     );
-    const removeExit = process.onExit(() => {
-      exited = true;
-    });
-    yield* Effect.addFinalizer(() => Effect.sync(removeExit));
-    const windows = yield* readAntigravityQuotaTerminal(process, Date.now);
+    const windows = yield* readAntigravityQuotaProcess(child);
     if (windows === null) {
       return makeUnavailableUsageLimits({
         checkedAt,
@@ -377,7 +409,7 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
       : makeUnavailableUsageLimits({
           checkedAt,
           reason: "probeFailed",
-          message: "Antigravity CLI terminal could not read account quota.",
+          message: "Antigravity CLI could not read account quota.",
         });
   }).pipe(
     Effect.scoped,
