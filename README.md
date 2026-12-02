@@ -40,6 +40,18 @@ curl -fsSL https://github.com/sunnoy/t3code/releases/latest/download/install.sh 
 
 The script verifies `SHA256SUMS`, unpacks into `~/.t3/runtime/versions/<version>/`, and updates `~/.local/bin/t3` to point to the installed version.
 
+#### One-command start (background service + LAN)
+
+After the install script, run this once to install and start the background service with LAN / tailnet access, without any prompts:
+
+```sh
+~/.local/bin/t3 up --lan --yes
+```
+
+Then run `t3 pair` and use the pairing code on your other device. Check the result with `t3 status`: `service.installed` and `lan.enabled` should both be `true`.
+
+To keep it on localhost only, use `~/.local/bin/t3 service install` instead. With `--lan`, anyone on your LAN or tailnet can reach the port, and the pairing code is the only lock.
+
 #### Re-running the install script & switching versions
 
 - **Verify you are running the fork**: `t3 --version`, `t3 status`, and `t3 service status` print `T3C Code (sunnoy/t3code fork) v<version>`.
@@ -95,8 +107,12 @@ For a one-off foreground run instead of a background service:
 To configure how other devices reach an installed background service, run:
 
 ```sh
-t3 up
+t3 up               # interactive
+t3 up --lan --yes   # non-interactive: turn on LAN access and (re)start the service
+t3 up --no-lan      # turn LAN access off
 ```
+
+In the interactive `Allow connections through:` list, move to **Local network** and press **Space** to tick it, then **Enter**. Pressing Enter with nothing ticked turns remote access off; if the service is not installed yet, `t3 up` then exits without installing it and prints `Remote access is off.`
 
 ### Day-to-day service commands
 
