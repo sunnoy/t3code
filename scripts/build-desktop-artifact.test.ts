@@ -225,6 +225,15 @@ const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture"
     yield* Effect.promise(() =>
       createPackageWithOptions(sourceDir, asarPath, { unpack: "*.node" }),
     );
+    for (const helper of [
+      "kde-capture/t3-kde-snap-shot",
+      "hyprland-capture/t3-hyprland-snap-shot",
+      "browser-secret/t3-browser-secret",
+    ]) {
+      const file = path.join(resourcesDir, helper);
+      yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+      yield* fs.writeFile(file, elfHeader(0x3e));
+    }
     return { stageDistDir } as const;
   },
 );
@@ -384,7 +393,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }
     }),
   );
-
 
   it.effect("packages every platform with Node inspector flags off and run-as-Node left on", () =>
     Effect.gen(function* () {
@@ -823,6 +831,15 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.include(error.output, "t3code-deliberately-missing-package");
       }),
     ),
+  );
+
+  it.effect("validates Linux native payloads without a resource monitor executable", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fixture = yield* makeLinuxPackagedAppFixture({ nativeElfMachine: 0x3e });
+        yield* validateLinuxPackagedPayload({ stageDistDir: fixture.stageDistDir });
+      }),
+    ).pipe(Effect.provideService(HostProcess.Architecture, "arm64")),
   );
 
   it.effect("rejects a Linux x64 app whose unpacked native is an aarch64 ELF", () =>

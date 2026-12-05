@@ -90,3 +90,42 @@ it.effect("rejects anonymous and invalid Basic requests before admission", () =>
     ),
   ),
 );
+
+it.effect("accepts an old writer report without reading the body or scheduling work", () =>
+  Effect.gen(function* () {
+    const cache = yield* Cache.Cache;
+    const request = new Request("https://cache.example/projects/t3code/telemetry", {
+      method: "POST",
+      headers: {
+        authorization: `Basic ${btoa("writer:fixture-token-012345678901234567890123456789")}`,
+      },
+      body: "not a valid report",
+    });
+    const readBody = vi.fn(() => {
+      throw new Error("unexpected telemetry body read");
+    });
+    vi.spyOn(request, "text").mockImplementation(readBody);
+    vi.spyOn(request, "json").mockImplementation(readBody);
+    vi.spyOn(request, "arrayBuffer").mockImplementation(readBody);
+    const waitUntil = vi.fn();
+    expect((yield* cache.handle(request, { waitUntil })).status).toBe(204);
+    expect(readBody).not.toHaveBeenCalled();
+    expect(waitUntil).not.toHaveBeenCalled();
+  }).pipe(
+    Effect.provide(
+      Cache.layer.pipe(
+        Layer.provide([
+          Layer.succeed(Cache.Bindings, {
+            developerKeys: JSON.stringify({
+              writer: "210eb3d2c67a7207923e1999751300a87a2dd22839b258b80c3d805a6fe64984",
+            }),
+            readerKeys: "{}",
+          } as Cache.Bindings["Service"]),
+          Layer.succeed(Admission.Admission, {
+            withPermit: () => Effect.die("Telemetry reached admission"),
+          }),
+        ]),
+      ),
+    ),
+  ),
+);

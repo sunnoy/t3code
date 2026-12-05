@@ -283,7 +283,7 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key>
             <false/>
             <key>uploadSymbols</key>
-            <true/>
+            <false/>
           </dict>
           </plist>
           EOF

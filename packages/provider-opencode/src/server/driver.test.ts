@@ -56,17 +56,20 @@ const openCode2Runtime = {
   connectToOpenCodeServer: () => reachedServer("connect"),
 } as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"];
 
-const layer = Layer.mergeAll(
-  IdAllocator.layer,
-  McpProviderSessions.layer,
-  ProviderLatestVersions.layer,
-  TestProviderHost.layer(),
-  Layer.succeed(
-    ProviderEventLoggers.ProviderEventLoggers,
-    ProviderEventLoggers.NoOpProviderEventLoggers,
-  ),
-  Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, openCode2Runtime),
-).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+const layerForRuntime = (runtime: OpenCodeRuntime.OpenCodeRuntime["Service"]) =>
+  Layer.mergeAll(
+    IdAllocator.layer,
+    McpProviderSessions.layer,
+    ProviderLatestVersions.layer,
+    TestProviderHost.layer(),
+    Layer.succeed(
+      ProviderEventLoggers.ProviderEventLoggers,
+      ProviderEventLoggers.NoOpProviderEventLoggers,
+    ),
+    Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, runtime),
+  ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+
+const layer = layerForRuntime(openCode2Runtime);
 
 const create = (config: Partial<OpenCodeSettings>, http: HttpClient.HttpClient, enabled = true) =>
   OpenCodeDriver.create({
@@ -428,7 +431,210 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
     }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
   );
 
+  it.effect(
+    "keeps quota reads on the OpenCode server when no Console workspace is configured",
+    () =>
+      Effect.gen(function* () {
+        const requests: Array<string> = [];
+        const replay = replayOpenCodeServer(OPENCODE_2_RESPONSES, "secret");
+        const server = HttpClient.make((request) => {
+          requests.push(new URL(request.url).origin);
+          const pathname = new URL(request.url).pathname;
+          if (
+            !["/api/model", "/api/provider", "/api/experimental/usage/limits"].includes(pathname)
+          ) {
+            return replay.execute(request);
+          }
+          assert.strictEqual(request.headers.authorization, "Basic b3BlbmNvZGU6c2VjcmV0");
+          const data =
+            pathname === "/api/model"
+              ? [openCode2Model("opencode", "big-pickle", "Big Pickle")]
+              : pathname === "/api/provider"
+                ? []
+                : null;
+          return Effect.succeed(
+            HttpClientResponse.fromWeb(
+              request,
+              Response.json({ location: { directory: "/srv/remote" }, data }),
+            ),
+          );
+        });
+        const instance = yield* create(
+          { serverUrl: "http://127.0.0.1:4096", serverPassword: "secret" },
+          server,
+        );
+        const ready = yield* instance.snapshot.streamChanges.pipe(
+          Stream.filter((snapshot) => snapshot.status === "ready"),
+          Stream.runHead,
+          Effect.forkChild,
+        );
+        yield* TestClock.adjust("5 seconds");
+        yield* Fiber.join(ready);
+        const limits = (yield* instance.snapshot.getSnapshot).usageLimits;
+        assert.strictEqual(limits?.unavailable?.reason, "unsupported");
+        assert.deepStrictEqual([...new Set(requests)], ["http://127.0.0.1:4096"]);
+      }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
+  );
+});
 
+// npm links into opencode-ai for 1.x and @opencode/cli for 2.x.
+const npmGlobalInstall = (prefix: string, packagePath: ReadonlyArray<string>, bin: string) => {
+  const target = NodePath.join(prefix, "lib", "node_modules", ...packagePath, "bin", bin);
+  NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
+  NodeFS.writeFileSync(target, "#!/bin/sh\n");
+  NodeFS.chmodSync(target, 0o755);
+  const link = NodePath.join(prefix, "bin", "opencode");
+  NodeFS.mkdirSync(NodePath.dirname(link), { recursive: true });
+  NodeFS.symlinkSync(target, link);
+  return link;
+};
+const resolveUpdate = (generation: "v1" | "v2", binaryPath: string) =>
+  ProviderMaintenance.resolveProviderMaintenanceCapabilitiesEffect(openCodeUpdateFor(generation), {
+    binaryPath,
+    env: { PATH: "" },
+  }).pipe(
+    Effect.provideService(
+      ChildProcessSpawner.ChildProcessSpawner,
+      ChildProcessSpawner.make(() => Effect.die("resolving an update must not spawn")),
+    ),
+    Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+  );
+
+it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+  "updates npm-global OpenCode by generation and runs upgrade only for its own installer's path",
+  () =>
+    Effect.gen(function* () {
+      const root = NodeFS.realpathSync(
+        NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-opencode-update-")),
+      );
+      const v2Prefix = NodePath.join(root, "v2");
+      const v1Prefix = NodePath.join(root, "v1");
+      const v2 = yield* resolveUpdate(
+        "v2",
+        npmGlobalInstall(v2Prefix, ["@opencode", "cli"], "opencode.exe"),
+      );
+      assert.deepStrictEqual(v2.update?.args, [
+        "install",
+        "-g",
+        "--prefix",
+        v2Prefix,
+        "--allow-scripts=@opencode/cli",
+        "@opencode/cli@latest",
+      ]);
+      const v1 = yield* resolveUpdate(
+        "v1",
+        npmGlobalInstall(v1Prefix, ["opencode-ai"], "opencode"),
+      );
+      assert.strictEqual(v1.update?.args.at(-1), "opencode-ai@latest");
+      assert.isNull(
+        (yield* resolveUpdate("v2", NodePath.join(v1Prefix, "bin", "opencode"))).update,
+      );
+      assert.isNull(
+        (yield* resolveUpdate("v1", NodePath.join(v2Prefix, "bin", "opencode"))).update,
+      );
+      const executable = (...segments: ReadonlyArray<string>) => {
+        const path = NodePath.join(root, ...segments);
+        NodeFS.mkdirSync(NodePath.dirname(path), { recursive: true });
+        NodeFS.writeFileSync(path, "#!/bin/sh\n");
+        NodeFS.chmodSync(path, 0o755);
+        return path;
+      };
+      const launcher = executable("launcher", "opencode");
+      const native = executable(".opencode", "bin", "opencode");
+      for (const generation of ["v1", "v2"] as const) {
+        assert.isNull((yield* resolveUpdate(generation, launcher)).update);
+        const update = (yield* resolveUpdate(generation, native)).update;
+        assert.deepStrictEqual(update?.args, ["upgrade", "--method", "curl"]);
+        assert.strictEqual(update?.env?.HOME, root);
+      }
+    }),
+);
+
+const versionOutput: { current: string | undefined } = { current: undefined };
+const versionProbes: Array<string> = [];
+const changingRuntime = {
+  runOpenCodeCommand: ({ binaryPath }: { readonly binaryPath: string }) =>
+    Effect.sync(() => versionProbes.push(binaryPath)).pipe(
+      Effect.andThen(
+        versionOutput.current === undefined
+          ? Effect.fail(
+              new OpenCodeRuntime.OpenCodeRuntimeError({
+                operation: "version",
+                detail: "no version",
+              }),
+            )
+          : Effect.succeed({ stdout: versionOutput.current, stderr: "", code: 0 }),
+      ),
+    ),
+  startOpenCodeServerProcess: () => reachedServer("start"),
+  connectToOpenCodeServer: () => reachedServer("connect"),
+} as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"];
+const layerUpdate = layerForRuntime(changingRuntime);
+
+const openCode1Provider = (id: string, models: ReadonlyArray<string>) => ({
+  id,
+  name: id,
+  models: Object.fromEntries(
+    models.map((model) => [model, { id: model, name: model, release_date: "2026-01-01" }]),
+  ),
+});
+const openCode1Project = "/work/project-with-config";
+const openCode1UnreadableProject = "/work/unreadable-project";
+const openCode1Providers = (directory: string) => {
+  const all = [
+    openCode1Provider("opencode", ["big-pickle"]),
+    ...(directory === openCode1Project ? [openCode1Provider("uni", ["medium-gpt"])] : []),
+  ];
+  return { all, connected: all.map((provider) => provider.id), default: {} };
+};
+const openCode1Runtime = {
+  runOpenCodeCommand: () => Effect.succeed({ stdout: "1.18.18\n", stderr: "", code: 0 }),
+  startOpenCodeServerProcess: () =>
+    Effect.succeed({
+      url: "http://127.0.0.1:4096",
+      version: "1.18.18",
+      isRunning: Effect.succeed(true),
+      exitCode: Effect.never,
+    }),
+  createOpenCodeSdkClient: ({ directory }: { readonly directory: string }) => ({
+    provider: {
+      list: () =>
+        directory === openCode1UnreadableProject
+          ? Promise.reject(new Error("provider list failed"))
+          : Promise.resolve({ data: openCode1Providers(directory) }),
+    },
+    app: { agents: () => Promise.resolve({ data: [] }) },
+    command: { list: () => Promise.resolve({ data: [] }) },
+  }),
+  loadOpenCodeInventory: () =>
+    Effect.succeed({ providerList: openCode1Providers("/machine"), agents: [], skills: [] }),
+  loadOpenCodeSkills: () => Effect.succeed([]),
+} as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"];
+
+it.live("lists a project's own opencode.jsonc models in that project's snapshot", () =>
+  Effect.gen(function* () {
+    const instance = yield* create({}, noHttp);
+    const refreshed = yield* instance.snapshot.refresh;
+    assert.strictEqual(refreshed.status, "ready");
+    const slugsOf = (snapshot: { readonly models: ReadonlyArray<{ readonly slug: string }> }) =>
+      snapshot.models.map((model) => model.slug).toSorted();
+
+    assert.deepStrictEqual(slugsOf(yield* instance.snapshotForCwd!(openCode1Project)), [
+      "opencode/big-pickle",
+      "uni/medium-gpt",
+    ]);
+    const otherSnapshot = yield* instance.snapshotForCwd!("/work/other-project");
+    assert.deepStrictEqual(slugsOf(otherSnapshot), ["opencode/big-pickle"]);
+    assert.strictEqual(otherSnapshot.workspaceModels, undefined);
+    assert.strictEqual(otherSnapshot.workspaceModelsPending, undefined);
+    const unreadable = yield* instance.snapshotForCwd!(openCode1UnreadableProject);
+    assert.deepStrictEqual(slugsOf(unreadable), ["opencode/big-pickle"]);
+    assert.strictEqual(unreadable.workspaceModels, undefined);
+    assert.strictEqual(unreadable.workspaceModelsPending, true);
+  }).pipe(Effect.provide(layerForRuntime(openCode1Runtime))),
+);
+
+it.layer(layerUpdate)("OpenCodeDriver updates", (it) => {
   it.effect(
     "opens sessions through OpenCode 2 after the binary is upgraded in place from 1.x",
     () =>
@@ -438,7 +644,9 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
         // Let the startup status check claim the refresh permit, then wait behind it so it
         // cannot probe after the upgrade below.
         yield* Effect.yieldNow;
-        yield* instance.snapshot.refresh;
+        const refresh = yield* instance.snapshot.refresh.pipe(Effect.forkChild);
+        yield* TestClock.adjust("30 seconds");
+        yield* Fiber.join(refresh);
         serverStarts.length = 0;
         const openSession = instance.orchestrationAdapter
           .openSession({

@@ -148,7 +148,6 @@ export function SettingsDiagnosticsRouteScreen() {
   );
 }
 
-        <SettingsSection title={gt`Startup crashes`}>
 function EmptyState(props: {
   readonly icon: "exclamationmark.triangle" | "checkmark.circle";
   readonly title: string;

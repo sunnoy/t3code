@@ -93,7 +93,9 @@ function describeOffer(offer: StartupRecoveryOffer): { text: string; action: str
         text: m(msg`Version ${{ version: offer.version }} is available. It can contain a fix.`),
         action: actionLink(
           "update",
-          offer.manualDownload ? m(msg("Open download page")) : m(msg`Update to ${{ version: offer.version }}`),
+          offer.manualDownload
+            ? m(msg("Open download page"))
+            : m(msg`Update to ${{ version: offer.version }}`),
           true,
         ),
       };

@@ -25,6 +25,7 @@ export const layer = Layer.succeed(NativeTelemetryClient, {
   setHostPowerState: Effect.fn("NativeTelemetryClient.setHostPowerState")(() => Effect.void),
   sampleNow: unavailable,
   processTable: Effect.succeed([]),
+  memoryPressureLevel: Effect.succeed(null),
   retry: Effect.succeed(false),
   health: Effect.succeed(health),
   subscribeHealth: Effect.succeed({ latest: health, changes: Stream.empty }),

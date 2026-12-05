@@ -1,3 +1,4 @@
+import { T3_CONNECT_ENABLED } from "@t3tools/shared/relayAuth";
 import { useAtomValue } from "@effect/atom-react";
 import { hasRelayRoute } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -62,7 +63,7 @@ export function AddEnvironmentScreen() {
   const signedIn = useAtomValue(cloudAccountAtom) !== null;
   const loaded = useAtomValue(cloudAccountLoadedAtom);
   const showSignIn = !signedIn && params?.mode !== "direct";
-  const signInFirst = showSignIn && !linkedPairingUrl;
+  const signInFirst = T3_CONNECT_ENABLED && showSignIn && !linkedPairingUrl;
   // Wait for a tap when sign-in comes first, and park the camera after a good scan.
   const [scannerPaused, setScannerPaused] = useState(signInFirst);
   const connectDisabled = connecting || host.trim() === "";
@@ -146,7 +147,7 @@ export function AddEnvironmentScreen() {
   const overlay = light ? "rgba(0, 0, 0, 0.7)" : "rgba(255, 255, 255, 0.8)";
 
   const scanHint = m(msg`On desktop, open Sharing & access or run ${{ command: "t3 pair" }}.`);
-  const signIn = showSignIn ? (
+  const signIn = T3_CONNECT_ENABLED && showSignIn ? (
     <View key="sign-in" layout={{ gap: 8 }}>
       <Button
         fullWidth
@@ -306,7 +307,7 @@ export function AddEnvironmentScreen() {
           </Text>
         </View>
 
-        {signedIn ? <T3ConnectSection key="connect" /> : null}
+        {T3_CONNECT_ENABLED && signedIn ? <T3ConnectSection key="connect" /> : null}
         {!signInFirst ? signIn : null}
       </ScrollPage>
     </View>

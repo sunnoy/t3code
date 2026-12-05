@@ -37,6 +37,7 @@ import * as OpenCode2AdapterV2 from "./v2/adapter.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
+import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
 import { loadOpenCode2Catalog, loadOpenCode2DirectoryCatalog } from "./openCode2Catalog.ts";
 import {
@@ -273,7 +274,6 @@ export const OpenCodeDriver: ProviderDriver<
     accentColor,
     environment,
     enabled,
-    usageAccess = Effect.succeed(false),
     config,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -560,13 +560,22 @@ export const OpenCodeDriver: ProviderDriver<
       ),
     );
 
+    let unsupportedUsageVersion: string | undefined;
+    const unsupportedUsage = Effect.map(DateTime.now, (now) =>
+      makeUnavailableUsageLimits({ checkedAt: DateTime.formatIso(now), reason: "unsupported" }),
+    );
     const checkUsageLimits = Effect.gen(function* () {
       if (!effectiveConfig.enabled) return undefined;
       const runtime = yield* runtimeProbe.get;
-      if (runtime.generation === "v1") return undefined;
-      return yield* openCode2Server.withConnection((connection) =>
+      if (runtime.generation === "v1" || runtime.version === unsupportedUsageVersion) {
+        return yield* unsupportedUsage;
+      }
+      const limits = yield* openCode2Server.withConnection((connection) =>
         connection.usageLimits(machineDirectory(connection)),
       );
+      if (limits !== undefined) return limits;
+      unsupportedUsageVersion = runtime.version;
+      return yield* unsupportedUsage;
     }).pipe(
       // Each inner stage (version probe, server startup/verify, usage HTTP reads) bounds itself,
       // so cold starts and T3CODE_OPENCODE_PROBE_TIMEOUT_MS overrides are not cut off at 10s.

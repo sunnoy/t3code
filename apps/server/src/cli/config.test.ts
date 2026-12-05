@@ -370,7 +370,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       );
 
       const resolved = yield* resolveServerConfig(
-        { ...minimalDesktopFlags(baseDir), bootstrapFd: Option.some(fd) },
+        { ...minimalWebFlags(baseDir), mode: Option.some("desktop"), bootstrapFd: Option.some(fd) },
         Option.none(),
       ).pipe(
         Effect.provide(
@@ -407,7 +407,10 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         })}\n`,
       );
 
-      const resolved = yield* resolveServerConfig(minimalDesktopFlags(baseDir), Option.none()).pipe(
+      const resolved = yield* resolveServerConfig(
+        { ...minimalWebFlags(baseDir), mode: Option.some("desktop") },
+        Option.none(),
+      ).pipe(
         Effect.provide(
           Layer.mergeAll(
             ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),

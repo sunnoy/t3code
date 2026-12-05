@@ -1,3 +1,4 @@
+import { T3_CONNECT_ENABLED } from "@t3tools/shared/relayAuth";
 import { EnvironmentSupervisor } from "@t3tools/client-runtime/connection";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { findErrorTraceId } from "@t3tools/client-runtime/errors";
@@ -187,6 +188,11 @@ const linkEnvironmentToCloudWithPreference = Effect.fn(
     target._tag === "PrimaryConnectionTarget"
       ? target.wsBaseUrl
       : httpBaseUrl.replace(/^http/, "ws");
+  if (!T3_CONNECT_ENABLED) {
+    return yield* new CloudEnvironmentLinkError({
+      message: m(msg("T3 Connect is unavailable.")),
+    });
+  }
   const relayUrl = RELAY_URL;
 
   yield* executeConnectedEnvironmentHttpRequest({

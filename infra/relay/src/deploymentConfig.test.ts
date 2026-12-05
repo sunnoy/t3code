@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  managedEndpointHostname,
   isManagedEndpointHostname,
   relayOwnsManagedEndpointZone,
   RELAY_WORKER_OBSERVABILITY,

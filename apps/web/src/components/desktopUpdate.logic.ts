@@ -116,9 +116,7 @@ export function getDesktopUpdateButtonTooltip(
 ): string {
   if (state.manualDownload && state.status === "available" && state.availableVersion !== null) {
     return resolve(
-      msg("Update {version} available. Open the download page.", {
-        version: state.availableVersion,
-      }),
+      msg`Update ${{ version: state.availableVersion }} available. Open the download page.`,
     );
   }
   if (

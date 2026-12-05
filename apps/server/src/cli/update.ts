@@ -339,9 +339,7 @@ const updateFlags = {
     Flag.withDefault(false),
   ),
   githubToken: Flag.String("github-token").pipe(
-    Flag.withDescription(
-      "GitHub token for listing and downloading unlisted preview releases.",
-    ),
+    Flag.withDescription("GitHub token for listing and downloading unlisted preview releases."),
     Flag.optional,
   ),
 };
