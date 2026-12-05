@@ -2,8 +2,6 @@ import type { SDKModel, SDKUser } from "@cursor/sdk";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Deferred from "effect/Deferred";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import { vi } from "vite-plus/test";
 import * as CursorSdkCatalog from "./CursorSdkCatalog.ts";

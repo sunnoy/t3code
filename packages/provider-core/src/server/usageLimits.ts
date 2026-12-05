@@ -205,16 +205,3 @@ export function resolveUsageLimitsAfterProbe(input: {
   }
   return probed;
 }
-
-/** What a provider reports when its limits need the user's usage access first. */
-const needsUsageAccessLimits: Effect.Effect<ServerProviderUsageLimits> = Effect.map(
-  DateTime.now,
-  (now) => ({ checkedAt: DateTime.formatIso(now), windows: [], needsUsageAccess: true }),
-);
-
-/** Runs a limits read that opens the provider's own sign-in files only once the user allows usage access. */
-export const withUsageAccess = <E, R>(
-  usageAccess: Effect.Effect<boolean>,
-  read: Effect.Effect<ServerProviderUsageLimits, E, R>,
-): Effect.Effect<ServerProviderUsageLimits, E, R> =>
-  Effect.flatMap(usageAccess, (allowed) => (allowed ? read : needsUsageAccessLimits));

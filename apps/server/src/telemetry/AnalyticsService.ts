@@ -12,7 +12,6 @@ import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
-import type { TelemetryOwner } from "./Identify.ts";
 
 export interface AnalyticsErrorReport {
   readonly runtime: "server" | "web" | "desktop";
@@ -53,25 +52,6 @@ export class AnalyticsService extends Context.Service<
 
     readonly flush: Effect.Effect<void>;
 
-    /**
-     * Records `install.owner_observed` for each owner of this install that the
-     * server read itself or a connecting client reported. Each owner is sent once
-     * per server process, so reconnects and repeated reads are free. An opt-out forgets them, so
-     * a link counts again only when its owner is observed afresh.
-     */
-    readonly recordOwners: (
-      owners: ReadonlyArray<TelemetryOwner>,
-      observedBy: "server" | "client",
-    ) => Effect.Effect<void>;
-
-    /**
-     * `recordOwners` for owners that stay observed until the scope closes, such as a connected
-     * client's. They are observed again when telemetry is turned back on.
-     */
-    readonly watchOwners: (
-      owners: ReadonlyArray<TelemetryOwner>,
-      observedBy: "server" | "client",
-    ) => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("t3/telemetry/AnalyticsService") {}
 
@@ -90,9 +70,7 @@ export const layer = Layer.succeed(
         lockDetail: "Disabled in this build",
       })),
     ),
-    watchOwners: Effect.fn("AnalyticsService.watchOwners")(() => Effect.void),
     record: Effect.fn("AnalyticsService.record")(() => Effect.succeed(false)),
     flush: Effect.void,
-    recordOwners: Effect.fn("AnalyticsService.recordOwners")(() => Effect.void),
   }),
 );

@@ -32,7 +32,6 @@
     "./projectFavicon": "./src/projectFavicon.ts",
     "./projectFaviconColorScheme": "./src/projectFaviconColorScheme.ts",
     "./projectMonogram": "./src/projectMonogram.ts",
-    "./mobileSourceMaps": "./src/mobileSourceMaps.ts",
     "./model": "./src/model.ts",
     "./advertisedEndpoint": "./src/advertisedEndpoint.ts",
     "./agentAwareness": "./src/agentAwareness.ts",

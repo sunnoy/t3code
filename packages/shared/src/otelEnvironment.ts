@@ -319,30 +319,6 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
   Effect.orDie,
 );
 
-// Variables CI services set on their runners. `CI=false` or `CI=0` means not CI.
-const CI_VARIABLES = [
-  "CI",
-  "GITHUB_ACTIONS",
-  "GITLAB_CI",
-  "CIRCLECI",
-  "TRAVIS",
-  "BUILDKITE",
-  "JENKINS_URL",
-  "TEAMCITY_VERSION",
-  "TF_BUILD",
-  "BITBUCKET_BUILD_NUMBER",
-  "CODEBUILD_BUILD_ID",
-  "DRONE",
-  "APPVEYOR",
-] as const;
-
-/** CI runs are not installs, so telemetry is off there unless a T3 Code variable says otherwise. */
-const isCiEnvironment = (env: Readonly<Record<string, string | undefined>>) =>
-  CI_VARIABLES.some((name) => {
-    const value = env[name]?.trim().toLowerCase();
-    return value !== undefined && value !== "" && value !== "false" && value !== "0";
-  });
-
 export function resolveTelemetryStatus(_input: {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly configuredTier?: TelemetryTier | undefined;
@@ -409,20 +385,6 @@ export const resolveSignalEndpoint = (
     },
   });
 };
-
-/** Give OTLP exporters the accepted resource attributes so their own decoding cannot fail. */
-export const layerResourceAttributes = (attributes: Readonly<Record<string, string>>) =>
-  ConfigProvider.layerAdd(
-    ConfigProvider.fromEnv({
-      env: {
-        [RESOURCE_ATTRIBUTES]: Object.entries(attributes)
-          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
-          .join(","),
-      },
-      preserveEmptyStrings: true,
-    }),
-    { asPrimary: true },
-  );
 
 export const none: OtelEnvironment = {
   disabled: false,

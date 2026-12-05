@@ -209,7 +209,7 @@ export function rpcSocketUrl(wsBaseUrl: string): URL {
 
 export const resolveDirectBearerWebSocketConnection = Effect.fn(
   "clientRuntime.authorization.resolveDirectBearerWebSocketConnection",
-)(function* (input: {
+)(function (input: {
   readonly wsBaseUrl: string;
   readonly bearerToken: string;
   readonly clientMetadata?: AuthClientPresentationMetadata;
@@ -219,7 +219,7 @@ export const resolveDirectBearerWebSocketConnection = Effect.fn(
   return {
     socketUrl: url.toString(),
     socketHeaders: { authorization: `Bearer ${input.bearerToken}` },
-  };
+  });
 });
 
 export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
