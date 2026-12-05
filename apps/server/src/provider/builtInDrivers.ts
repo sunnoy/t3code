@@ -52,11 +52,4 @@ export type BuiltInUsageReadersEnv =
 /** Order matters: aggregation keeps the first duplicate record. */
 export const BUILT_IN_USAGE_DRIVERS: ReadonlyArray<
   AnyProviderDriver<BuiltInDriversEnv, BuiltInUsageReadersEnv>
-> = [
-  ClaudeDriver,
-  CodexDriver,
-  PiDriver,
-  OpenCodeDriver,
-  MuseDriver,
-  AntigravityDriver,
-];
+> = [ClaudeDriver, CodexDriver, PiDriver, OpenCodeDriver, MuseDriver, AntigravityDriver];

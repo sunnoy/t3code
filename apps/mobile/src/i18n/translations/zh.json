@@ -2082,12 +2082,6 @@
   "f1717c61ed32a017": "无法加载页面。",
   "c6b699978e3dfc11": "无法加载法律文档",
   "0b069aa27d11360d": "重试",
-  "ca49803f0ea85df9": "连接诊断",
-  "529a904149d3529b": [
-    "When the app connects to a computer through ",
-    ["product"],
-    ", it records how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
-  ],
   "ae81653f020635c8": "发送连接追踪",
   "16f7045d6e848fd9": "启动崩溃",
   "f10fcce752292110": "Reading crash log…",
@@ -10231,16 +10225,8 @@
   },
   "464403aea87c6189": "崩溃日志不可用",
   "7464b878a45eda77": "启动崩溃记录仅在商店版和 TestFlight 版本中保留。",
-  "b769ecfb64585798": "崩溃报告",
-  "dc7bb245682702c3": "发送崩溃报告",
-  "e98d7b1583b5057c": [
-    "当应用通过 ",
-    ["product"],
-    " 连接到电脑时，会向 T3 Code 团队发送每一步的耗时、错误类型、此应用会话的 ID 和应用版本。追踪数据绝不包含你的线程、提示词或代码。"
-  ],
   "93eb8ae0bf209025": "正在读取崩溃日志…",
   "4429ccae147b2b2f": "将报告粘贴到 GitHub issue 中。报告包含应用版本、JavaScript 错误消息和组件堆栈。错误消息可能会引用应用中的值，分享前请先通读。",
-  "58df920ec2681250": "当应用崩溃或出错时，会将错误消息、堆栈追踪、应用版本以及设备型号和系统版本发送给 T3 Code 团队。每次启动也会发送启动耗时。报告带有此安装的随机 ID。",
   "1dd993097b000338": "无法显示差异",
   "9f5803fbf9c4c9f2": "请尝试重新加载差异视图。",
   "6303d25312581389": "重试差异",
@@ -12743,5 +12729,6 @@
   "ee904ce2d9eb12e8": "无法加载此图片。",
   "3b4425712658dc07": "请在“设置”中允许 T3 Code 添加照片。",
   "9cbfb8fc9be6b579": ["正在监视拉取请求 ", ["references"]],
-  "8aa9ad39cfb09049": "中继正在限制来自此环境的智能体活动更新。"
+  "8aa9ad39cfb09049": "中继正在限制来自此环境的智能体活动更新。",
+  "030240efad5e8b87": "T3 Connect 暂不可用。"
 }

@@ -25,7 +25,10 @@ import { RELAY_HTTP_ROUTER_CONFIG, withoutCapturedParentSpan } from "./http/Api.
 import * as CloudMintSigner from "./auth/CloudMintSigner.ts";
 import * as RelayHttpApi from "./http/Api.ts";
 import { ManagedEndpointZone, RelayApiZone, RelayDeploymentConfig } from "./zone.ts";
-import { MANAGED_ENDPOINT_ZONE_OWNER_STAGE, RELAY_WORKER_OBSERVABILITY } from "./deploymentConfig.ts";
+import {
+  MANAGED_ENDPOINT_ZONE_OWNER_STAGE,
+  RELAY_WORKER_OBSERVABILITY,
+} from "./deploymentConfig.ts";
 import * as DeliveryAttempts from "./agentActivity/DeliveryAttempts.ts";
 import * as AgentActivityRows from "./agentActivity/AgentActivityRows.ts";
 import * as Devices from "./agentActivity/Devices.ts";

@@ -8,6 +8,7 @@ import {
   exchangeRemoteDpopAccessToken,
   issueRemoteDpopWebSocketTicket,
   issueRemoteWebSocketTicket,
+  resolveDirectBearerWebSocketConnection,
   resolveRemoteDpopWebSocketConnectionUrl,
   resolveRemoteWebSocketConnectionUrl,
 } from "./remote.ts";
@@ -176,6 +177,21 @@ describe("remote environment authorization", () => {
         expect(error.reason).toBe("missing_credential");
         expect(error.traceId).toBe("trace-auth-test");
       }
+    }),
+  );
+
+  it.effect("keeps bearer socket authentication without adding analytics query parameters", () =>
+    Effect.gen(function* () {
+      const socket = yield* resolveDirectBearerWebSocketConnection({
+        wsBaseUrl: "ws://host.local:3773",
+        bearerToken: "fixture-bearer",
+        clientMetadata: { surface: "mobile", deviceModel: "fixture-device" },
+        connectionMethod: "direct",
+      });
+      expect(socket).toEqual({
+        socketUrl: "ws://host.local:3773/ws",
+        socketHeaders: { authorization: "Bearer fixture-bearer" },
+      });
     }),
   );
 

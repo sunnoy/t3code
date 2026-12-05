@@ -20,6 +20,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { RelayHostRequest } from "@t3tools/contracts/relay";
 import { useAtomValue } from "@effect/atom-react";
+import { T3_CONNECT_ENABLED } from "@t3tools/shared/relayAuth";
 import { T3Clerk } from "app-t3clerk";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -64,7 +65,7 @@ export const availableRelayEnvironmentsAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("nitro:available-relay-environments"));
 
 /** False until Clerk has loaded the stored client, like Clerk's `isLoaded`. */
-export const cloudAccountLoadedAtom = Atom.make(false).pipe(
+export const cloudAccountLoadedAtom = Atom.make(!T3_CONNECT_ENABLED).pipe(
   Atom.keepAlive,
   Atom.withLabel("nitro:cloud-account-loaded"),
 );
@@ -171,6 +172,7 @@ function restoreClerkSession(): Promise<void> {
 
 /** Configures Clerk and restores a stored session. Call once at app start; later calls share it. */
 export function startCloudAccount(): Promise<void> {
+  if (!T3_CONNECT_ENABLED) return Promise.resolve();
   ensureRetryOnActive();
   started ??= restoreClerkSession()
     .then(() => {
@@ -194,6 +196,7 @@ export async function presentCloudAccount(
   onAccountSignedIn?: (accountId: string) => void,
   onDismiss?: () => void,
 ): Promise<void> {
+  if (!T3_CONNECT_ENABLED) return;
   await startCloudAccount();
   const before = appAtomRegistry.get(cloudAccountAtom)?.userId ?? null;
   nativeClerk().presentAccount(
@@ -216,6 +219,7 @@ const resetRelayTokenCache = createRuntimeCommand(connectionAtomRuntime, {
 
 /** Drops relay environments and relay tokens locally, then ends the Clerk session. */
 export async function signOutOfConnect(): Promise<void> {
+  if (!T3_CONNECT_ENABLED) return;
   // Before the session ends, so the relay stops pushing to this device.
   await unregisterPushDevice(readRelayClerkToken).catch(() => undefined);
   deactivate();
@@ -231,6 +235,7 @@ export async function connectRelayEnvironment(
   environmentId: EnvironmentId,
   label: string,
 ): Promise<void> {
+  if (!T3_CONNECT_ENABLED) return;
   const result = await runAtomCommand(
     appAtomRegistry,
     environmentCatalog.register,
