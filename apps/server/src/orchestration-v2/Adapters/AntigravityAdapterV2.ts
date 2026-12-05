@@ -237,9 +237,9 @@ export function makeAntigravityAcpAdapterFlavor(
             profileMcpChecked = true;
           }
           reads.reset();
-          return yield* runtime.prompt(payload, promptOptions).pipe(
-            Effect.ensuring(options.onPromptSettled ?? Effect.void),
-          );
+          return yield* runtime
+            .prompt(payload, promptOptions)
+            .pipe(Effect.ensuring(options.onPromptSettled ?? Effect.void));
         }),
         cancel: Effect.suspend(() =>
           stopProfileMcpWait === undefined

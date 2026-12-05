@@ -17,6 +17,7 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type { AntigravityInstallationError } from "./AntigravityInstallation.ts";
+import { resolveAntigravityCaBundle } from "./antigravityAuthSupport.ts";
 
 export const ANTIGRAVITY_QUOTA_PRINT_ARGS = [
   "-p",
@@ -44,7 +45,7 @@ const NETWORK_ENV =
 const encodeQuotaSettings = Schema.encodeEffect(
   Schema.fromJsonString(
     Schema.Struct({
-      auth: Schema.Struct({ type: Schema.Literal("oauth-personal") }),
+      auth: Schema.Struct({ type: Schema.Literals(["oauth-personal", "oauth-business"]) }),
       trustedWorkspaces: Schema.Array(Schema.String),
     }),
   ),
@@ -233,16 +234,17 @@ const MACOS_QUOTA_SANDBOX_PROFILE = [
 
 /**
  * The command that runs the standalone CLI in headless print mode with writes confined to `home`,
- * the instance's persistent quota home. The CLI never sees the ACP sign-in itself, only its copy.
+ * the instance's persistent quota home. The ACP login remains read-only.
  */
 export function antigravityQuotaSandboxCommand(input: {
   readonly platform: QuotaSandboxPlatform;
   readonly home: string;
   readonly workspace: string;
   readonly executable: string;
-  readonly args?: ReadonlyArray<string>;
+  readonly loginSource: string;
+  readonly loginTarget: string;
 }): { readonly command: string; readonly args: ReadonlyArray<string> } {
-  const cliArgs = input.args ?? ANTIGRAVITY_QUOTA_PRINT_ARGS;
+  const cliArgs = ANTIGRAVITY_QUOTA_PRINT_ARGS;
   if (input.platform === "darwin") {
     return {
       command: "/usr/bin/sandbox-exec",
@@ -266,6 +268,9 @@ export function antigravityQuotaSandboxCommand(input: {
       "--bind",
       input.home,
       input.home,
+      "--ro-bind",
+      input.loginSource,
+      input.loginTarget,
       "--dev",
       "/dev",
       "--proc",
@@ -284,31 +289,6 @@ export const ANTIGRAVITY_QUOTA_HOME = "antigravity-quota-home";
 // Written fresh by every CLI start; removed so the persistent home does not grow.
 const PER_RUN_RESIDUE = ["log", "crashes", "implicit", "history.jsonl", "cli.log"];
 
-const decodeQuotaLogin = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({
-      token: Schema.Struct({
-        refresh_token: Schema.optional(Schema.String),
-        expiry: Schema.optional(Schema.String),
-      }),
-    }),
-  ),
-);
-
-/**
- * True when the quota home must take the ACP sign-in again: it has none, it belongs to
- * another sign-in (a different refresh token), or ACP holds a later access token.
- */
-export function quotaLoginNeedsSync(acp: string, copy: string | undefined): boolean {
-  const source = Option.getOrUndefined(decodeQuotaLogin(acp))?.token;
-  const current = copy === undefined ? undefined : Option.getOrUndefined(decodeQuotaLogin(copy));
-  if (!source || !current) return true;
-  if (source.refresh_token !== current.token.refresh_token) return true;
-  const sourceExpiry = Date.parse(source.expiry ?? "");
-  const copyExpiry = Date.parse(current.token.expiry ?? "");
-  return !Number.isFinite(copyExpiry) || sourceExpiry > copyExpiry;
-}
-
 export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(function* (input: {
   readonly profileDirectory: string;
   readonly authMethod: AntigravitySettings["authMethod"];
@@ -319,7 +299,11 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
   const checkedAt = DateTime.formatIso(started);
   const unsupported = makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
   const platform = yield* HostProcess.Platform;
-  if (input.authMethod !== "oauth-personal" || !isQuotaSandboxPlatform(platform)) {
+  const { authMethod } = input;
+  if (
+    (authMethod !== "oauth-personal" && authMethod !== "oauth-business") ||
+    !isQuotaSandboxPlatform(platform)
+  ) {
     return unsupported;
   }
   return yield* Effect.gen(function* () {
@@ -328,7 +312,14 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const loginName = "antigravity-oauth-token";
     const loginPath = path.join(input.profileDirectory, "antigravity-acp", loginName);
-    if (!(yield* fs.exists(loginPath))) return unsupported;
+    if (!(yield* fs.exists(loginPath))) {
+      return makeUnavailableUsageLimits({
+        checkedAt,
+        reason: "unsupported",
+        message: "Sign in to Antigravity to read account quota.",
+      });
+    }
+    const loginSource = yield* fs.realPath(loginPath);
 
     const executable = yield* input.executable;
     // One persistent home per instance, like a CLI installed on one machine: a fresh home per
@@ -348,19 +339,20 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
     yield* fs.makeDirectory(workspace, { recursive: true });
     yield* fs.makeDirectory(cliCache, { recursive: true });
     yield* fs.makeDirectory(tmp, { recursive: true });
-    // The CLI refreshes and stores its own copy, so ACP's sign-in file is never written here.
-    const login = yield* fs.readFileString(loginPath);
-    const copy = (yield* fs.exists(loginTarget))
-      ? yield* fs.readFileString(loginTarget)
-      : undefined;
-    if (quotaLoginNeedsSync(login, copy)) {
-      yield* fs.writeFileString(`${loginTarget}.tmp`, login, { mode: 0o600 });
-      yield* fs.rename(`${loginTarget}.tmp`, loginTarget);
+    // Remove copies left by older forks. agy opens the instance login through the sandbox.
+    yield* fs.remove(loginTarget, { force: true });
+    yield* fs.remove(`${loginTarget}.tmp`, { force: true });
+    if (platform === "linux") {
+      yield* fs.writeFileString(loginTarget, "", { mode: 0o600 });
+    } else {
+      // Seatbelt resolves the symlink and denies writes outside the quota home.
+      yield* fs.symlink(loginSource, loginTarget);
     }
+    yield* Effect.addFinalizer(() => fs.remove(loginTarget, { force: true }).pipe(Effect.ignore));
     yield* fs.writeFileString(
       path.join(cliDirectory, "settings.json"),
       yield* encodeQuotaSettings({
-        auth: { type: "oauth-personal" },
+        auth: { type: authMethod },
         trustedWorkspaces: [workspace],
       }),
     );
@@ -374,7 +366,18 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
       Object.entries(input.environment).filter(([key]) => NETWORK_ENV.test(key)),
     );
 
-    const sandbox = antigravityQuotaSandboxCommand({ platform, home, workspace, executable });
+    const caBundle =
+      env.SSL_CERT_FILE || env.SSL_CERT_DIR
+        ? undefined
+        : yield* resolveAntigravityCaBundle(platform, input.environment);
+    const sandbox = antigravityQuotaSandboxCommand({
+      platform,
+      home,
+      workspace,
+      executable,
+      loginSource,
+      loginTarget,
+    });
     const child = yield* spawner.spawn(
       ChildProcess.make(sandbox.command, [...sandbox.args], {
         cwd: workspace,
@@ -384,6 +387,7 @@ export const probeAntigravityCliQuota = Effect.fn("probeAntigravityCliQuota")(fu
         forceKillAfter: PROBE_FORCE_KILL_AFTER,
         env: {
           ...env,
+          ...(caBundle === undefined ? {} : { SSL_CERT_FILE: caBundle }),
           HOME: home,
           TMPDIR: tmp,
           TERM: "dumb",

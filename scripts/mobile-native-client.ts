@@ -177,9 +177,6 @@ const roots = Effect.gen(function* () {
   const repo = yield* path.fromFileUrl(new URL("../", import.meta.url));
   return { repo, app: path.join(repo, (yield* ClientApp).directory) };
 });
-/** The savings dashboard groups by task, so each app's clients report under their own name. */
-const telemetryTask = (app: ClientApp, platform: NativePlatform, abi: string | null) =>
-  `native-client:${app.name === "expo" ? "" : `${app.name}-`}${abi ? `android-${abi}` : platform}`;
 const clientKey = (app: ClientApp, platform: NativePlatform, abi: string | null, hash: string) =>
   `${platform}/${app.variant}${abi ? `-${abi}` : ""}/${hash}`;
 const collect = <E>(stream: Stream.Stream<Uint8Array, E>) =>

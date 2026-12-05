@@ -8,18 +8,6 @@
     " está disponible. Puede incluir una corrección."
   ],
   "72dea87608e4858d": ["Actualizar a ", ["version"]],
-  "f5d6ce2d99bfd656": [
-    "Descargando ",
-    ["version"],
-    ". T3 Code se reiniciará cuando termine la descarga."
-  ],
-  "0bd4046617777107": [
-    "Descargando ",
-    ["version"],
-    " (",
-    ["percent"],
-    " %). T3 Code se reiniciará cuando termine la descarga."
-  ],
   "bf2b26aeee1552f1": [
     "La versión ",
     ["version"],
@@ -28,17 +16,9 @@
   "518893f91e445430": ["Descargar ", ["version"]],
   "60372d4553a730fd": "Consigue otra versión en la página de versiones.",
   "c53bda742e62e95f": "Abrir versiones",
-  "d9798df2bfdb7606": "La política gestionada de tu organización impidió que T3 Code se iniciara. Envía los detalles de abajo a tu administrador de TI.",
-  "c92718b6fe31d19d": "T3 Code no pudo iniciarse",
   "2a1bb6d6e945a5e9": "Copiar detalles",
   "36376190a4b2e0fa": "Salir",
   "8ac85f6f6b935f15": "El servidor no escribió ninguna salida.",
-  "c7854618856ecd2f": [
-    "Versión ",
-    ["version"],
-    ". T3 Code lo vuelve a intentar en segundo plano. Registros: ",
-    ["logDir"]
-  ],
   "4f12f349194f1c68": "El backend de WSL sigue sin estar disponible",
   "1f0546c43b56fda7": "T3 Code usará el backend de Windows en este inicio y volverá a intentar WSL la próxima vez que se abra la app.",
   "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
@@ -117,20 +97,11 @@
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Estable",
   "401d077e95c45668": "¡Estás al día!",
-  "8fad8b3d58041567": ["T3 Code ", ["version"], " es la versión más reciente disponible."],
   "bc180ba81f137d59": "Actualización disponible",
-  "a26766a65f6111e3": "Hay una nueva versión de T3 Code disponible.",
-  "e63b9fa18a099b0c": ["T3 Code ", ["version"], " está disponible."],
-  "ea99dc48faea2f7d": ["Estás usando T3 Code ", ["version"], "."],
   "716c7a6c7bba40ad": "Descargar",
   "e821adbeb7085e2f": "Más tarde",
   "6b1b0f96f8c91702": "Descargando actualización",
-  "c9d7dc5db1cde9e3": "Ya se está descargando una nueva versión de T3 Code.",
-  "5145d26d268fab9c": ["Ya se está descargando T3 Code ", ["version"], "."],
   "e53efea34895f488": "Actualización lista",
-  "5565c71b971fc3dd": "Una nueva versión de T3 Code está lista para instalarse.",
-  "302750b9666e25e9": ["T3 Code ", ["version"], " está listo para instalarse."],
-  "20e91b9d22c2f46f": "T3 Code se reiniciará para instalarla. Las tareas en ejecución se interrumpirán.",
   "2a756fa33474e953": "Reiniciar",
   "ff98238d55935e08": "Error al buscar actualizaciones",
   "fd5639b545281ae6": "No se pudo buscar actualizaciones.",
@@ -191,5 +162,35 @@
   "699e785bd8e7ccee": "Copiar dirección de correo",
   "7b82ecc522028dbb": "Copiar imagen",
   "a99041bf11de0677": "Configuración de escritorio",
-  "4188ef53a7b02ef1": "Imágenes"
+  "4188ef53a7b02ef1": "Imágenes",
+  "509b190b57e094b5": "Abrir la página de descarga",
+  "783855886bc60792": [
+    "Descargando ",
+    ["version"],
+    ". T3C Code se reiniciará cuando termine la descarga."
+  ],
+  "f6914c90d9458ea1": [
+    "Descargando ",
+    ["version"],
+    " (",
+    ["percent"],
+    " %). T3C Code se reiniciará cuando termine la descarga."
+  ],
+  "1d0913a57d650ba2": "La política gestionada de tu organización impidió que T3C Code se iniciara. Envía los detalles de abajo a tu administrador de TI.",
+  "47eb047d8a374d1d": "T3C Code no pudo iniciarse",
+  "68d51cd3e55f2fa3": [
+    "Versión ",
+    ["version"],
+    ". T3C Code lo vuelve a intentar en segundo plano. Registros: ",
+    ["logDir"]
+  ],
+  "c1453458e05e2198": ["T3C Code ", ["version"], " es la versión más reciente disponible."],
+  "89606dd0560ac5f1": "Hay una nueva versión de T3C Code disponible.",
+  "c7c830b888d95944": ["T3C Code ", ["version"], " está disponible."],
+  "b70a31c794219e1d": ["Estás usando T3C Code ", ["version"], "."],
+  "05d347270e11c5fe": "Ya se está descargando una nueva versión de T3C Code.",
+  "952399f7998240f6": ["Ya se está descargando T3C Code ", ["version"], "."],
+  "b3d44c5a55293985": "Una nueva versión de T3C Code está lista para instalarse.",
+  "094bc722d04b252e": ["T3C Code ", ["version"], " está listo para instalarse."],
+  "7e253f135de85881": "T3C Code se reiniciará para instalarla. Las tareas en ejecución se interrumpirán."
 }

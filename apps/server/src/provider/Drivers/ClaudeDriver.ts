@@ -221,7 +221,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     // The organization ID comes from Claude's sign-in file, which T3 reads only with usage access.
     const readOrganizationId = usageAccess.pipe(
       Effect.flatMap((allowed) =>
-        allowed ? ClaudeAccountMetadata.readClaudeOrganizationId(accountConfigPath) : Effect.undefined,
+        allowed
+          ? ClaudeAccountMetadata.readClaudeOrganizationId(accountConfigPath)
+          : Effect.undefined,
       ),
     );
     // Per-instance capabilities cache: keyed on binary + resolved HOME so

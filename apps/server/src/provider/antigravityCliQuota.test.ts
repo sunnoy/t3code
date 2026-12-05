@@ -15,7 +15,6 @@ import {
   antigravityQuotaSandboxCommand,
   parseAntigravityCliQuota,
   probeAntigravityCliQuota,
-  quotaLoginNeedsSync,
   readAntigravityQuotaProcess,
 } from "./antigravityCliQuota.ts";
 
@@ -100,6 +99,7 @@ function makeChildHandle(input: {
 }): ChildProcessSpawner.ChildProcessHandle {
   const stdout = input.stdout ? Stream.make(encoder.encode(input.stdout)) : Stream.empty;
   const stderr = input.stderr ? Stream.make(encoder.encode(input.stderr)) : Stream.empty;
+  const exitCode = ChildProcessSpawner.ExitCode(input.exitCode ?? 0);
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
     stdin: Sink.drain,
@@ -108,9 +108,8 @@ function makeChildHandle(input: {
     all: Stream.merge(stdout, stderr),
     getInputFd: () => Sink.drain,
     getOutputFd: () => Stream.empty,
-    exitCode: input.hangExit
-      ? Effect.never
-      : Effect.succeed(ChildProcessSpawner.ExitCode(input.exitCode ?? 0)),
+    exitCode: input.hangExit ? Effect.never : Effect.succeed(exitCode),
+    exitStatus: input.hangExit ? Effect.never : Effect.succeed({ _tag: "Exited", code: exitCode }),
     isRunning: Effect.succeed(Boolean(input.hangExit)),
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),
@@ -273,7 +272,12 @@ describe("Antigravity CLI quota report", () => {
               throw new Error("Expected standard command");
             }
             expect(command.command).toBe("bwrap");
-            expect(command.args).not.toContain(loginPath);
+            const mount = command.args.indexOf("--ro-bind", 4);
+            expect(command.args.slice(mount, mount + 3)).toEqual([
+              "--ro-bind",
+              path.join(home, "..", "antigravity-acp", "antigravity-oauth-token"),
+              homeLogin,
+            ]);
             expect(command.args.slice(-ANTIGRAVITY_QUOTA_PRINT_ARGS.length)).toEqual([
               ...ANTIGRAVITY_QUOTA_PRINT_ARGS,
             ]);
@@ -299,7 +303,7 @@ describe("Antigravity CLI quota report", () => {
         expect(limits.unavailable?.reason).toBe(reason);
         expect(limits.windows).toHaveLength(reason ? 0 : 4);
         expect(yield* fs.readFileString(loginPath)).toBe("synthetic-login");
-        expect(yield* fs.readFileString(homeLogin)).toBe("synthetic-login");
+        expect(yield* fs.exists(homeLogin)).toBe(false);
         const entries = yield* fs.readDirectory(path.dirname(homeLogin));
         expect(entries).toContain("installation_id");
         expect(entries).not.toContain("log");
@@ -330,6 +334,9 @@ describe("Antigravity CLI quota report", () => {
     home: "/private/state/antigravity-quota-home",
     workspace: "/private/state/antigravity-quota-home/workspace",
     executable: "/managed/agy",
+    loginSource: "/private/state/antigravity-acp/antigravity-oauth-token",
+    loginTarget:
+      "/private/state/antigravity-quota-home/.gemini/antigravity-cli/antigravity-oauth-token",
   };
 
   it("confines the macOS CLI's writes to its quota home with sandbox-exec", () => {
@@ -358,25 +365,15 @@ describe("Antigravity CLI quota report", () => {
       sandboxInput.home,
       sandboxInput.home,
     ]);
+    expect(args.slice(7, 10)).toEqual([
+      "--ro-bind",
+      sandboxInput.loginSource,
+      sandboxInput.loginTarget,
+    ]);
     expect(args[args.indexOf("--chdir") + 1]).toBe(sandboxInput.workspace);
     expect(args.slice(args.indexOf("--") + 1)).toEqual([
       "/managed/agy",
       ...ANTIGRAVITY_QUOTA_PRINT_ARGS,
     ]);
-  });
-
-  const login = (refreshToken: string, expiry: string) =>
-    JSON.stringify({
-      token: { access_token: "a", refresh_token: refreshToken, expiry },
-      auth_method: "oauth-personal",
-    });
-
-  it("keeps the quota home's refreshed login for the same sign-in", () => {
-    const acp = login("r1", "2026-11-29T10:00:00Z");
-    expect(quotaLoginNeedsSync(acp, undefined)).toBe(true);
-    expect(quotaLoginNeedsSync(acp, "not json")).toBe(true);
-    expect(quotaLoginNeedsSync(acp, login("r1", "2026-11-29T12:00:00Z"))).toBe(false);
-    expect(quotaLoginNeedsSync(acp, login("r1", "2026-11-29T09:00:00Z"))).toBe(true);
-    expect(quotaLoginNeedsSync(acp, login("r2", "2026-11-29T12:00:00Z"))).toBe(true);
   });
 });

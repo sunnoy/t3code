@@ -1863,9 +1863,7 @@ it.effect.each([
             state,
             capabilities,
             ...(canResumeAfterRestart === undefined ? {} : { canResumeAfterRestart }),
-          }).pipe(
-            Layer.provide(Layer.succeed(HostProcess.Environment, {})),
-          ),
+          }).pipe(Layer.provide(Layer.succeed(HostProcess.Environment, {}))),
         ),
       );
     }),
