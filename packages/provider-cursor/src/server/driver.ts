@@ -255,17 +255,6 @@ export const CursorDriver: ProviderDriver<CursorSettings, CursorDriverEnv> = {
       Effect.provideService(CursorSdk.CursorSdk, sdk),
     );
 
-    const checkUsageLimits = auth.readApiKey.pipe(
-      Effect.orElseSucceed(() => undefined),
-      Effect.flatMap((apiKey) =>
-        readCursorUsageLimits(effectiveConfig, {
-          ...processEnv,
-          CURSOR_API_KEY: apiKey,
-        }),
-      ),
-      Effect.provideService(HttpClient.HttpClient, httpClient),
-    );
-
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<CursorSettings>>({
       resolveMaintenance: () => Effect.succeed(MAINTENANCE_CAPABILITIES),
@@ -275,7 +264,6 @@ export const CursorDriver: ProviderDriver<CursorSettings, CursorDriverEnv> = {
       initialSnapshot: (settings) =>
         buildInitialCursorProviderSnapshot(settings.provider).pipe(Effect.map(stampSnapshot)),
       checkProvider,
-      checkUsageLimits,
       retryCheckSoon: (provider) =>
         provider.enabled &&
         provider.status === "error" &&

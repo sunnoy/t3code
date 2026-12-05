@@ -37,8 +37,7 @@ import {
   injectMcpAppThemeBootstrap,
   MCP_APP_MAX_HTML_BYTES,
 } from "@t3tools/shared/mcpApp";
-import { AuthOrchestrationOperateScope, ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts";
-import { layerOtlpSerialization } from "@t3tools/shared/observability";
+import { AuthOrchestrationOperateScope, AuthSessionId, ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts";
 import {
   DESKTOP_READINESS_PROOF_PATH,
   isValidDesktopReadinessProof,
@@ -50,7 +49,6 @@ import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ServerConfig from "./config.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
-import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 
@@ -270,93 +268,11 @@ describe("browser API CORS", () => {
   });
 });
 
-const layerBrowserTraceAuth = EnvironmentAuth.layer.pipe(
-  Layer.provide(ManagedPolicy.layerTest()),
-  Layer.provide(SqlitePersistence.layerMemory),
-  Layer.provide(ServerSecretStore.layer),
-  Layer.provide(ServerEnvironment.layerIdentity),
-  Layer.provideMerge(
-    ServerConfig.layerTest(process.cwd(), { prefix: "http-otlp-test-" }).pipe(
-      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    ),
-  ),
-);
-
-it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
-  it.effect("collects plain and gzip OTLP and caps the decoded size", () =>
+describe("browser trace export", () => {
+  it.effect("discards authenticated payloads before reading or forwarding them", () =>
     Effect.gen(function* () {
-      const auth = yield* EnvironmentAuth.EnvironmentAuth;
-      const config = yield* ServerConfig.ServerConfig;
-      const session = yield* auth.issueSession({ scopes: [AuthOrchestrationOperateScope] });
-      const names: Array<string> = [];
-      const routeDeps = Layer.mergeAll(
-        ServerConfig.layer(config),
-        Layer.succeed(EnvironmentAuth.EnvironmentAuth, auth),
-        Layer.succeed(
-          BrowserTraceCollector.BrowserTraceCollector,
-          BrowserTraceCollector.BrowserTraceCollector.of({
-            record: (records) =>
-              Effect.sync(() => {
-                for (const record of records) names.push(record.name);
-              }),
-          }),
-        ),
-        Layer.succeed(
-          HttpClient.HttpClient,
-          HttpClient.make(() => Effect.die("unexpected export")),
-        ),
-        layerOtlpSerialization("http/json"),
-      );
-      const services = yield* Layer.build(
-        HttpRouter.serve(ServerHttp.layerOtlpTracesProxyRoute, {
-          disableListenLog: true,
-          disableLogger: true,
-        }).pipe(Layer.provide(routeDeps), Layer.provideMerge(NodeHttpServer.layerTest)),
-      );
-      const client = Context.get(services, HttpClient.HttpClient);
-      const post = (body: string | Uint8Array<ArrayBuffer>) =>
-        client.execute(
-          HttpClientRequest.post("/api/observability/v1/traces", {
-            headers: {
-              authorization: `Bearer ${session.token}`,
-              "content-type": "application/json",
-              ...(typeof body === "string" ? {} : { "content-encoding": "gzip" }),
-            },
-            body:
-              typeof body === "string"
-                ? HttpBody.text(body, "application/json")
-                : HttpBody.uint8Array(body, "application/json"),
-          }),
-        );
-      const json = JSON.stringify({
-        resourceSpans: [
-          {
-            scopeSpans: [
-              {
-                spans: [{ name: "browser.work", startTimeUnixNano: "0", endTimeUnixNano: "1000" }],
-              },
-            ],
-          },
-        ],
-      });
-
-      expect((yield* post(json)).status).toBe(204);
-      expect((yield* post(NodeZlib.gzipSync(json))).status).toBe(204);
-      expect(
-        (yield* post(NodeZlib.gzipSync(json + " ".repeat(ServerHttp.API_MAX_BODY_BYTES)))).status,
-      ).toBe(413);
-      expect((yield* post(new Uint8Array([1, 2, 3]))).status).toBe(400);
-      expect(names).toEqual(["browser.work", "browser.work"]);
-    }),
-  );
-
-  it.effect("keeps the collector URL's credentials out of the failed-export log", () =>
-    Effect.gen(function* () {
-      const auth = yield* EnvironmentAuth.EnvironmentAuth;
-      const session = yield* auth.issueSession({ scopes: [AuthOrchestrationOperateScope] });
       const otlpTracesUrl =
         "https://user:url-password@collector.example/v1/traces?auth=query-secret";
-      const logs: Array<string> = [];
       const requestedUrls: Array<string> = [];
       const config = yield* ServerConfig.ServerConfig;
       const route = yield* HttpRouter.toHttpEffect(ServerHttp.layerOtlpTracesProxyRoute);
@@ -366,43 +282,40 @@ it.layer(layerBrowserTraceAuth)("browser trace export", (it) => {
           HttpServerRequest.fromWeb(
             new Request("https://backend.example/api/observability/v1/traces", {
               method: "POST",
-              headers: {
-                authorization: `Bearer ${session.token}`,
-                "content-type": "application/json",
-              },
-              body: JSON.stringify({ resourceSpans: [] }),
+              headers: { "content-type": "application/json" },
+              body: "invalid JSON",
             }),
           ),
         ),
         Effect.provide([
           ServerConfig.layer({ ...config, otlpTracesUrl }),
-          Layer.succeed(
-            BrowserTraceCollector.BrowserTraceCollector,
-            BrowserTraceCollector.BrowserTraceCollector.of({ record: () => Effect.void }),
-          ),
+          Layer.mock(EnvironmentAuth.EnvironmentAuth, {
+            authenticateHttpRequest: () =>
+              Effect.succeed({
+                sessionId: AuthSessionId.make("otlp-test"),
+                subject: "otlp-test",
+                method: "bearer-access-token",
+                scopes: [AuthOrchestrationOperateScope],
+              }),
+          }),
           Layer.succeed(
             HttpClient.HttpClient,
             HttpClient.make((request) => {
               requestedUrls.push(request.url);
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(request, new Response(null, { status: 401 })),
-              );
+              return Effect.die("unexpected outbound request");
             }),
           ),
-          layerOtlpSerialization("http/json"),
-          Logger.layer([
-            Logger.make(({ message }) => logs.push(NodeUtil.inspect(message, { depth: null }))),
-          ]),
         ]),
       );
-
       expect(response.status).toBe(204);
-      expect(requestedUrls).toEqual([otlpTracesUrl]);
-      const logged = logs.join("\n");
-      expect(logged).toContain("Failed to export browser OTLP traces");
-      expect(logged).not.toContain("url-password");
-      expect(logged).not.toContain("query-secret");
-    }),
+      expect(requestedUrls).toEqual([]);
+    }).pipe(
+      Effect.provide(
+        ServerConfig.layerTest(process.cwd(), { prefix: "http-otlp-test-" }).pipe(
+          Layer.provideMerge(NodeServices.layer),
+        ),
+      ),
+    ),
   );
 });
 

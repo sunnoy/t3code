@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 import { FetchHttpClient } from "effect/http";
 import { vi } from "vite-plus/test";
 
@@ -13,7 +14,7 @@ it.effect("does not enable product analytics from the environment", () =>
     yield* Effect.gen(function* () {
       const analytics = yield* AnalyticsService;
       expect(yield* analytics.record("server.boot.heartbeat")).toBe(false);
-      yield* analytics.recordOwners([{ source: "connect", ownerId: "test" }], "server");
+      yield* TestClock.adjust("30 minutes");
       yield* analytics.flush;
     }).pipe(
       Effect.provide(
