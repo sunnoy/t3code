@@ -114,8 +114,6 @@ export interface AntigravityAdapterV2Options {
     session?: { readonly resumed: boolean },
   ) => Effect.Effect<void>;
   readonly onSessionEvent?: AcpAdapterV2Flavor["onSessionEvent"];
-  /** Runs after each prompt ends, however it ends. Quota reads follow the instance's activity. */
-  readonly onPromptSettled?: Effect.Effect<void>;
   readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
   readonly continuationRequests?: Parameters<typeof makeAcpAdapterV2>[0]["continuationRequests"];
   /** The agent's GEMINI_HOME. Its session logs show turns that ended on an upstream error. */
@@ -237,9 +235,7 @@ export function makeAntigravityAcpAdapterFlavor(
             profileMcpChecked = true;
           }
           reads.reset();
-          return yield* runtime
-            .prompt(payload, promptOptions)
-            .pipe(Effect.ensuring(options.onPromptSettled ?? Effect.void));
+          return yield* runtime.prompt(payload, promptOptions);
         }),
         cancel: Effect.suspend(() =>
           stopProfileMcpWait === undefined
