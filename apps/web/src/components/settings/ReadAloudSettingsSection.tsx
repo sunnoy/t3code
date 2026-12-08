@@ -758,27 +758,33 @@ export function ReadAloudSettingsSection() {
                       ))}
                     </SelectGroup>
                   )}
-                  {environments.map((environment) => (
-                    <SelectGroup key={environment.environmentId}>
-                      <SelectGroupLabel>
-                        <T>
-                          Cloud via <Var>{environment.label}</Var>
-                        </T>
-                      </SelectGroupLabel>
-                      {CloudSpeechSynthesisProvider.literals.map((provider) => (
-                        <SelectItem
-                          key={provider}
-                          value={`${provider}:${environment.environmentId}`}
-                          aria-label={gt`${{ provider: READ_ALOUD_LABELS[provider] }} via ${{ environment: environment.label }}`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <SpeechProviderIcon provider={provider} />
-                            {READ_ALOUD_LABELS[provider]}
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  ))}
+                  {environments
+                    .filter(
+                      (environment) =>
+                        environment.serverConfig?.environment.capabilities
+                          .cloudVoiceTranscription === true,
+                    )
+                    .map((environment) => (
+                      <SelectGroup key={environment.environmentId}>
+                        <SelectGroupLabel>
+                          <T>
+                            Cloud via <Var>{environment.label}</Var>
+                          </T>
+                        </SelectGroupLabel>
+                        {CloudSpeechSynthesisProvider.literals.map((provider) => (
+                          <SelectItem
+                            key={provider}
+                            value={`${provider}:${environment.environmentId}`}
+                            aria-label={gt`${{ provider: READ_ALOUD_LABELS[provider] }} via ${{ environment: environment.label }}`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <SpeechProviderIcon provider={provider} />
+                              {READ_ALOUD_LABELS[provider]}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    ))}
                   {remote && !selectedEnvironment && (
                     <SelectItem value={source}>{gt`Chosen environment (unavailable)`}</SelectItem>
                   )}

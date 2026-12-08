@@ -37,6 +37,7 @@ import * as AgentAwarenessRelay from "../relay/AgentAwarenessRelay.ts";
 import * as CliTokenManager from "./CliTokenManager.ts";
 import * as CloudLink from "./CloudLink.ts";
 import * as ConnectHttp from "./http.ts";
+import * as DisabledConnect from "./disabled.ts";
 import * as ConnectReachability from "./ConnectReachability.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -174,6 +175,32 @@ const linkProofClient = Effect.gen(function* () {
     );
   return { post, exchange, linkableHere };
 });
+
+it.effect(
+  "the disabled Connect layer serves no relay identity and needs no credentials or transport",
+  () =>
+    Effect.gen(function* () {
+      const cloud = yield* CloudLink.CloudLink;
+      const reachability = yield* ConnectReachability.ConnectReachability;
+      expect(yield* cloud.linkState()).toMatchObject({
+        linked: false,
+        linkableHere: false,
+        relayUrl: null,
+        publishAgentActivity: false,
+      });
+      expect(yield* Effect.flip(cloud.linkProof(proofRequest))).toMatchObject({
+        _tag: "ManagedPolicyRefusedError",
+      });
+      expect(yield* cloud.registerManagedTunnelRecovery(NON_LOOPBACK_ORIGIN)).toEqual({
+        status: "not_linked",
+      });
+      expect(yield* cloud.releaseManagedTunnelOnShutdown()).toBe(false);
+      expect(yield* reachability.check).toMatchObject({
+        status: "unreachable",
+        cause: "not_linked",
+      });
+    }).pipe(Effect.provide(DisabledConnect.layer)),
+);
 
 describe("link proof over a non-loopback transport", () => {
   it.effect(
