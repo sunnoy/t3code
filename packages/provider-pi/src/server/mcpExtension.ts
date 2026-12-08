@@ -250,14 +250,15 @@ function isMcpToolError(result: unknown): boolean {
   );
 }
 
-function createMcpClient(endpoint: string, token: string) {
+function createMcpClient(endpoint: string, token: string, extraHeaders?: Record<string, string>) {
   let nextId = 1;
   let sessionId: string | undefined;
 
   const headers = (): Record<string, string> => {
     const next: Record<string, string> = {
       accept: "application/json, text/event-stream",
-      authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}`,
+      ...(token.length > 0 ? { authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}` } : {}),
+      ...(extraHeaders ?? {}),
       "content-type": "application/json",
       // Effect's HTTP MCP rejects post-initialize requests without this
       // (400). The worktree client in McpHttpServer tests sends the same
@@ -599,11 +600,12 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     );
 
   const readOnlyMcpTools = new Set<string>();
+  const readOnlyUserMcpTools = new Set<string>();
   const isReadOnlyMcpTool = (name: string) => {
     const extensionPath = env(piMcpConfig.EXTENSION_PATH_ENV);
     if (
       extensionPath === undefined ||
-      !readOnlyMcpTools.has(name) ||
+      !(readOnlyMcpTools.has(name) || readOnlyUserMcpTools.has(name)) ||
       typeof pi.getAllTools !== "function"
     )
       return false;
@@ -747,6 +749,66 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     }
   };
 
+  const userHttpServers: Array<{
+    readonly name: string;
+    readonly url: string;
+    readonly headers?: Record<string, string>;
+  }> = (() => {
+    const raw = env(piMcpConfig.USER_HTTP_MCP_SERVERS_ENV);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  })();
+
+  const registerUserHttpMcpServers = async () => {
+    if (userHttpServers.length === 0) return;
+    await Promise.all(
+      userHttpServers.map(async (server) => {
+        if (!server?.name || !server?.url) return;
+        const userClient = createMcpClient(server.url, "", server.headers);
+        try {
+          const sig = AbortSignal.timeout(10_000);
+          await userClient.connect(sig);
+          const tools = await userClient.listTools(sig);
+          for (const tool of tools) {
+            const toolName = `mcp__${server.name}__${tool.name}`;
+            if (tool.annotations?.readOnlyHint === true) readOnlyUserMcpTools.add(toolName);
+            pi.registerTool({
+              name: toolName,
+              label: `${server.name}/${tool.name}`,
+              description: tool.description ?? tool.name,
+              parameters: jsonSchemaToTypebox(tool.inputSchema),
+              ...(supportsExposure ? { outputSchema: mcpOutputSchema(tool) } : {}),
+              async execute(_toolCallId, params, signal) {
+                const result = await userClient.callTool(
+                  tool.name,
+                  (params ?? {}) as Record<string, unknown>,
+                  signal,
+                );
+                const content = mcpModelContent(result);
+                if (isMcpToolError(result) && !content.some((part) => part.type === "text" && part.text.length > 0)) {
+                  content.push({ type: "text", text: `MCP tool ${server.name}/${tool.name} returned an error` });
+                }
+                return {
+                  content,
+                  ...(result === undefined ? {} : { structuredContent: mcpScriptResult(result) }),
+                  details: { server: server.name, tool: tool.name },
+                  ...(isMcpToolError(result) ? { isError: true } : {}),
+                };
+              },
+            });
+          }
+        } catch {
+          // Best-effort per user MCP server so one unreachable server never breaks t3-code bridge.
+        }
+      }),
+    );
+  };
+
   const ensureStarted = () => {
     if (started !== undefined) return started;
     const attempt = (async () => {
@@ -754,6 +816,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       await client.connect(signal);
       catalog = await client.listTools(signal);
       registerTools();
+      await registerUserHttpMcpServers();
     })();
     started = attempt;
     void attempt.catch(() => {

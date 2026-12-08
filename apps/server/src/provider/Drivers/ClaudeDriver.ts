@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceEnvironmentVariableName } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as Cache from "effect/Cache";
@@ -129,9 +129,22 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const modelCatalog = catalogService
       .current(DRIVER_KIND)
       .pipe(Effect.map(resolveClaudeModelCatalog));
+    const hubEnvironment = [
+      ...(environment ?? []),
+      {
+        name: ProviderInstanceEnvironmentVariableName.make("T3_FORK_TOOLS_HUB_STATE_DIR"),
+        value: stateDir,
+        sensitive: false,
+      },
+      {
+        name: ProviderInstanceEnvironmentVariableName.make("T3_FORK_TOOLS_HUB_INSTANCE_ID"),
+        value: instanceId,
+        sensitive: false,
+      },
+    ];
     const processEnv = yield* mergeClaudeProcessEnvironment(
       { ...config, enabled },
-      environment,
+      hubEnvironment,
       process.env,
     );
     const fallbackContinuationIdentity = defaultProviderContinuationIdentity({
@@ -212,7 +225,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
             instanceId,
             displayName,
             accentColor,
-            environment,
+            environment: hubEnvironment,
             enabled,
             config,
           },

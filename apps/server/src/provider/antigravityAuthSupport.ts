@@ -25,6 +25,7 @@ import {
   antigravityUserSkillDirectories,
   resolveAntigravityUserHome,
 } from "./Drivers/AntigravitySkills.ts";
+import { syncAntigravityInstanceSkillsSync } from "@t3tools/shared/toolsHub";
 
 export const ANTIGRAVITY_AUTH_STDOUT_PREFIX =
   "Open the following link to authenticate the ACP server: ";
@@ -503,6 +504,12 @@ const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(functio
   const links = antigravityUserSkillDirectories(path, input.profileDirectory);
   const targets = antigravityUserSkillDirectories(path, userGemini);
   const directoryType = input.platform === "win32" ? "junction" : "dir";
+  const configFiles = !input.linkSkillDirectories
+    ? antigravityUserConfigFiles.filter(
+        (segments) =>
+          !(segments.length === 2 && segments[0] === "config" && segments[1] === "skills.json"),
+      )
+    : antigravityUserConfigFiles;
   for (const [link, target, type] of [
     [links[0], targets[0], directoryType],
     [links[1], targets[1], directoryType],
@@ -514,7 +521,7 @@ const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(functio
     // File symlinks need elevation or Developer Mode on Windows, so config files are copied there.
     ...(input.platform === "win32"
       ? []
-      : antigravityUserConfigFiles.map(
+      : configFiles.map(
           (segments) =>
             [
               path.join(input.profileDirectory, ...segments),
@@ -641,6 +648,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   readonly platform?: NodeJS.Platform;
   readonly auth?: AntigravityAuthConfig;
   readonly userHome?: string;
+  readonly toolsHub?: { readonly stateDir: string; readonly instanceId: string };
 }) {
   const auth = input.auth ?? ANTIGRAVITY_PERSONAL_AUTH;
   const fs = yield* FileSystem.FileSystem;
@@ -767,7 +775,10 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
         authSupportError("The Antigravity profile settings could not be written."),
       ),
     );
-  const skillsSync = yield* syncAntigravityUserSkillsConfig({
+  const hubActive = input.toolsHub
+    ? syncAntigravityInstanceSkillsSync(input.toolsHub.stateDir, input.toolsHub.instanceId)
+    : false;
+  const skillsSync = hubActive ? "synced" : yield* syncAntigravityUserSkillsConfig({
     profileDirectory: geminiHome,
     userHome,
   });

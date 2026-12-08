@@ -434,6 +434,7 @@ export const CodexDriver: ProviderDriver<
               launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
               cwd,
               environment: processEnv,
+              toolsHub: { stateDir: host.paths.stateDir, instanceId },
             }).pipe(
               Effect.timeout(resolveProviderProbeTimeoutMs("codex", 20_000, processEnv)),
               Effect.tap((skills) =>

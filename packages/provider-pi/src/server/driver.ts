@@ -1,5 +1,5 @@
 // User-wide ~/.pi/agent state makes continuation identity use default instance grouping.
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceEnvironmentVariableName } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { PiSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
@@ -101,7 +101,20 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
     const host = yield* ProviderHost.ProviderHost;
     // Pi runs extensions' session_start in its cwd; the server's cwd is $HOME on packaged desktop.
     const probeCwd = pathService.join(host.paths.providerStatusCacheDir, "pi-status-probe");
-    const processEnv = yield* mergeProviderInstanceEnvironment(environment);
+    const hubEnvironment = [
+      ...(environment ?? []),
+      {
+        name: ProviderInstanceEnvironmentVariableName.make("T3_FORK_TOOLS_HUB_STATE_DIR"),
+        value: host.paths.stateDir,
+        sensitive: false,
+      },
+      {
+        name: ProviderInstanceEnvironmentVariableName.make("T3_FORK_TOOLS_HUB_INSTANCE_ID"),
+        value: instanceId,
+        sensitive: false,
+      },
+    ];
+    const processEnv = yield* mergeProviderInstanceEnvironment(hubEnvironment);
     const continuationIdentity = defaultProviderContinuationIdentity({
       driverKind: DRIVER_KIND,
       instanceId,
@@ -140,7 +153,7 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
           instanceId,
           displayName,
           accentColor,
-          environment,
+          environment: hubEnvironment,
           enabled,
           config: effectiveConfig,
         }),

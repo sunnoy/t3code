@@ -39,6 +39,7 @@ import { type CodexSettings, ServerSettingsError } from "@t3tools/contracts/sett
 
 import { codexModelFamily, createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import { resolveInstanceToolsHubSync } from "@t3tools/shared/toolsHub";
 import {
   codexAppServerArgs,
   codexUsesStrictConfig,
@@ -1029,9 +1030,26 @@ export const makeCodexSkillsProbe = Effect.fn("makeCodexSkillsProbe")(function* 
     readonly launchArgs?: string;
     readonly cwd: string;
     readonly environment?: NodeJS.ProcessEnv;
+    readonly toolsHub?: { readonly stateDir: string; readonly instanceId: string };
   }) {
-    const { cwd, ...rest } = input;
-    return yield* helper.withClient(rest, ({ listSkills }) => listSkills(cwd, true));
+    const { cwd, toolsHub, ...rest } = input;
+    const hub = toolsHub
+      ? resolveInstanceToolsHubSync(toolsHub.stateDir, toolsHub.instanceId)
+      : undefined;
+    const skillsResponse = yield* helper.withClient(rest, (client) =>
+      Effect.gen(function* () {
+        if (hub?.active) {
+          yield* client
+            .request("skills/extraRoots/set", { extraRoots: [...hub.sourcePaths] })
+            .pipe(Effect.ignore);
+        }
+        return yield* client.request("skills/list", { cwds: [cwd], forceReload: true });
+      }),
+    );
+    const parsed = parseCodexSkillsListResponse(skillsResponse, cwd);
+    if (!hub?.active || hub.disabledSkills.length === 0) return parsed;
+    const disabledPaths = new Set(hub.disabledSkills.map((skill) => skill.skillMdPath));
+    return parsed.filter((skill) => !disabledPaths.has(skill.path));
   });
 });
 
