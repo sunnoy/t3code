@@ -158,7 +158,10 @@ import * as WindowsProcessEnvironment from "../../process/windowsProcessEnvironm
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { resolveInstanceToolsHubSync } from "@t3tools/shared/toolsHub";
+import {
+  resolveInstanceMemoryRuleSync,
+  resolveInstanceToolsHubSync,
+} from "@t3tools/shared/toolsHub";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import {
   codexSoundDeliveryFailure,
@@ -1020,6 +1023,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
     readonly cyberAccess?: { readonly defaultProgram: string | undefined } | undefined;
     /** The user's `model_reasoning_summary` from the Codex config, when set. */
     readonly configuredReasoningSummary?: CodexSchema.V2ReasoningSummary;
+    readonly userMemoryRule?: string;
   }) {
     const { approvalPolicy, approvalsReviewer, sandboxPolicy } = yield* codexTurnPermissions(
       input.runtimePolicy,
@@ -1069,12 +1073,23 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
       workspaceInstructions === ""
         ? undefined
         : { t3_code_workspace: { kind: "application" as const, value: workspaceInstructions } };
+    const userMemoryText = input.userMemoryRule?.trim() ?? "";
+    const userMemoryContext =
+      userMemoryText === ""
+        ? undefined
+        : {
+            t3_user_memory: {
+              kind: "application" as const,
+              value: userMemoryText.slice(0, 4000),
+            },
+          };
     const additionalContext =
       t3Context === undefined &&
       workspaceContext === undefined &&
+      userMemoryContext === undefined &&
       Object.keys(appContext).length === 0
         ? undefined
-        : { ...t3Context, ...workspaceContext, ...appContext };
+        : { ...t3Context, ...workspaceContext, ...userMemoryContext, ...appContext };
     return yield* decodeCodexTurnStartParams({
       threadId: input.nativeThreadId,
       input: input.codexInput,
@@ -9567,12 +9582,17 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 }),
               }).pipe(withAppServerDeadline("thread/resume"));
             }
+            const hubMemoryRule = resolveInstanceMemoryRuleSync(
+              adapterOptions.serverConfig.stateDir,
+              adapterOptions.instanceId,
+            ).text;
             const turnStartParams = yield* buildCodexTurnStartParams({
               cyberAccess: codexCyberAccess(models, turnInput.modelSelection.model),
               models,
               nativeThreadId: threadId,
               codexInput,
               runtimePolicy: turnInput.runtimePolicy,
+              ...(hubMemoryRule ? { userMemoryRule: hubMemoryRule } : {}),
               modelSelection: turnInput.modelSelection,
               hasT3Mcp: mcpSession !== undefined,
               agentFeedback: turnInput.agentFeedback ?? "off",

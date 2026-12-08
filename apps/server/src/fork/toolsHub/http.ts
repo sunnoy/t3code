@@ -12,6 +12,7 @@ import {
 import {
   normalizeToolsHubConfig,
   readToolsHubConfigSync,
+  resolveInstanceMemoryRuleSync,
   scanToolsHubSourcesSync,
   syncAntigravityInstanceSkillsSync,
   writeToolsHubConfigSync,
@@ -167,9 +168,17 @@ const buildToolsHubStatePayload = Effect.fn("ToolsHub.buildStatePayload")(functi
         .servers
     : [];
 
+  const memoryPreviewByInstance = Object.fromEntries(
+    providers.map((p) => [
+      p.instanceId,
+      resolveInstanceMemoryRuleSync(serverConfig.stateDir, p.instanceId).text,
+    ]),
+  );
+
   return {
     config,
     skills,
+    memoryPreviewByInstance,
     mcpServers: redactMcpServersForClient(settings.mcpServers),
     discoveredAgentMcpServers,
     providers: providers.map((p) => ({

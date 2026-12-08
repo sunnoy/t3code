@@ -12,6 +12,14 @@ import * as NodeOS from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off - Synchronous hub lookup runs inside non-Effect launch builders across providers.
 import * as NodePath from "node:path";
 
+import {
+  EMPTY_TOOLS_HUB_MEMORY,
+  normalizeToolsHubMemory,
+  removeAntigravityLegacyMemoryLinksSync,
+  resolveMemoryRuleTextSync,
+  type ToolsHubMemoryConfig,
+} from "./toolsHubMemory.ts";
+
 const TOOLS_HUB_FILENAME = "skills-hub.json";
 
 export interface ToolsHubSource {
@@ -30,6 +38,7 @@ export interface ToolsHubConfig {
   readonly sources: ReadonlyArray<ToolsHubSource>;
   readonly enabledSkills: ReadonlyArray<string>;
   readonly instanceOverrides: Readonly<Record<string, ToolsHubInstanceOverride>>;
+  readonly memory?: ToolsHubMemoryConfig;
 }
 
 export interface ScannedToolsHubSkill {
@@ -58,6 +67,7 @@ const EMPTY_TOOLS_HUB_CONFIG: ToolsHubConfig = {
   sources: [],
   enabledSkills: [],
   instanceOverrides: {},
+  memory: EMPTY_TOOLS_HUB_MEMORY,
 };
 
 function toolsHubConfigPath(stateDir: string): string {
@@ -148,7 +158,8 @@ export function normalizeToolsHubConfig(raw: unknown): ToolsHubConfig {
       };
     }
   }
-  return { version: 1, sources, enabledSkills, instanceOverrides };
+  const memory = normalizeToolsHubMemory(obj.memory);
+  return { version: 1, sources, enabledSkills, instanceOverrides, memory };
 }
 
 interface ConfigCacheEntry {
@@ -380,14 +391,25 @@ export function antigravityProfileDirectoryForInstance(
   return NodePath.join(stateDir, "providers", "antigravity", hash);
 }
 
+export function resolveInstanceMemoryRuleSync(
+  stateDir: string,
+  instanceId: string,
+): { readonly active: boolean; readonly text: string } {
+  const config = readToolsHubConfigSync(stateDir);
+  return resolveMemoryRuleTextSync(config.memory ?? EMPTY_TOOLS_HUB_MEMORY, instanceId);
+}
+
 /**
  * Materializes `<profile>/config/skills.json` for an Antigravity instance and removes
  * any legacy user-skills symlinks when ToolsHub is active so `agy` reads only the allowlist.
  */
 export function syncAntigravityInstanceSkillsSync(stateDir: string, instanceId: string): boolean {
   const resolved = resolveInstanceToolsHubSync(stateDir, instanceId);
-  if (!resolved.active) return false;
   const profileDir = antigravityProfileDirectoryForInstance(stateDir, instanceId);
+  if (resolved.config.memory?.enabled) {
+    removeAntigravityLegacyMemoryLinksSync(profileDir);
+  }
+  if (!resolved.active) return false;
   const configDir = NodePath.join(profileDir, "config");
   NodeFS.mkdirSync(configDir, { recursive: true });
   for (const legacyLink of [

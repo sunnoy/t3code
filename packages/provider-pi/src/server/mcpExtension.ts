@@ -903,6 +903,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // Keep guidance in the system prompt so leading slash commands still expand.
   pi.on("before_agent_start", (event, ctx) => {
     reconcileDiscovery(ctx);
+    const userMemoryRule = env(piMcpConfig.USER_MEMORY_RULE_ENV);
     const orchestration = pi.getActiveTools().includes("subagent")
       ? piMcpConfig.ORCHESTRATION_INSTRUCTIONS
       : piMcpConfig.DELEGATE_ONLY_INSTRUCTIONS;
@@ -919,8 +920,10 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     ) {
       // A full prompt override bypasses Pi's later section rendering.
       sections.t3_code_orchestration = instructions;
+      if (userMemoryRule) sections.t3_user_rules = userMemoryRule;
       return undefined;
     }
-    return { systemPrompt: event.systemPrompt + "\n\n" + instructions };
+    const combined = userMemoryRule ? instructions + "\n\n" + userMemoryRule : instructions;
+    return { systemPrompt: event.systemPrompt + "\n\n" + combined };
   });
 }
