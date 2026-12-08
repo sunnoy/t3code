@@ -3,7 +3,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as LogLevel from "effect/LogLevel";
+import type * as LogLevel from "effect/LogLevel";
 import * as Path from "effect/Path";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -113,9 +113,6 @@ export class ServerConfig extends Context.Service<
     baseDirOrPrefix: string | { readonly prefix: string },
   ) => layerTest(cwd, baseDirOrPrefix);
 }
-
-export const sampleRoutineSpans = (config: ServerConfig["Service"]) =>
-  config.traceTimingEnabled && LogLevel.isGreaterThanOrEqualTo(config.traceMinLevel, "Info");
 
 export const make = (config: ServerConfig["Service"]) => ServerConfig.of(config);
 

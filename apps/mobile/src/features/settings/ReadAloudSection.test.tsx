@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   failures: 0,
   pendingKey: null as Promise<void> | null,
   catalogError: "",
+  cloudVoice: true,
   connection: { environmentId: "voice-host" },
   playback: { id: null, status: "idle" },
 }));
@@ -35,7 +36,17 @@ vi.mock("../../state/use-atom-command", () => ({
   },
 }));
 vi.mock("../../state/environments", () => ({
-  useEnvironments: () => ({ environments: [{ environmentId: "voice-host", label: "Voice host" }] }),
+  useEnvironments: () => ({
+    environments: [
+      {
+        environmentId: "voice-host",
+        label: "Voice host",
+        serverConfig: {
+          environment: { capabilities: { cloudVoiceTranscription: mocks.cloudVoice } },
+        },
+      },
+    ],
+  }),
 }));
 vi.mock("../../state/session", () => ({
   useEnvironmentScope: () => true,
@@ -186,6 +197,20 @@ it.each(["retry", "source change"])("clears a failed key operation after %s", as
   if (action === "retry")
     expect(screen.host.querySelector('[role="alert"]')?.textContent).toBe("Later catalog error");
   else expect(screen.host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("offers local read-aloud for an environment without cloud voice", async () => {
+  mocks.settings = { ...DEFAULT_READ_ALOUD_SETTINGS, provider: "off" };
+  mocks.cloudVoice = false;
+  try {
+    await using screen = await mount();
+    await click(screen.host, "Speech provider");
+    const choices = [...screen.host.querySelectorAll("button")].map((entry) => entry.textContent);
+    expect(choices).toContain("Voice host");
+    expect(choices).not.toContain(READ_ALOUD_LABELS.xai);
+  } finally {
+    mocks.cloudVoice = true;
+  }
 });
 
 it.each(["save", "remove"])(

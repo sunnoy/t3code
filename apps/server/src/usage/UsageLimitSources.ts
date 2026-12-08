@@ -227,10 +227,12 @@ export const make = Effect.gen(function* () {
   );
 
   yield* Stream.concat(
-    Stream.fromEffect(settingsService.getSettings.pipe(
-      Effect.map((settings) => settings.usageLimitSources),
-      Effect.orElseSucceed(() => ({})),
-    )),
+    Stream.fromEffect(
+      settingsService.getSettings.pipe(
+        Effect.map((settings) => settings.usageLimitSources),
+        Effect.orElseSucceed(() => ({})),
+      ),
+    ),
     settingsChanges.pipe(Stream.map((settings) => settings.usageLimitSources)),
   ).pipe(
     Stream.changesWith(samePlainValue),

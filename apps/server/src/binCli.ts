@@ -1,3 +1,4 @@
+import { FORK_CLI_BRAND, formatForkCliVersion } from "./cliVersion.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -73,9 +74,6 @@ const connectUnavailableCommand = Command.make("connect", {
     ),
   ),
 );
-
-const FORK_CLI_BRAND = "T3C Code (sunnoy/t3code fork)";
-const formatForkCliVersion = (version = packageJson.version) => `${FORK_CLI_BRAND} v${version}`;
 
 const helpCommand = Command.make("help").pipe(
   Command.withDescription("Show command help."),
