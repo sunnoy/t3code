@@ -1,6 +1,9 @@
 import { mcpServerVariableRecord, trimUnescapedCliArgEdges } from "@t3tools/contracts";
 import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
-import { resolveInstanceToolsHubSync } from "@t3tools/shared/toolsHub";
+import {
+  resolveInstanceMemoryRuleSync,
+  resolveInstanceToolsHubSync,
+} from "@t3tools/shared/toolsHub";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
@@ -14,6 +17,7 @@ import {
   T3_PI_RUNTIME_MODE_ENV,
   T3_PI_MCP_EXTENSION_PATH_ENV,
   T3_USER_HTTP_MCP_SERVERS_ENV,
+  T3_USER_MEMORY_RULE_ENV,
 } from "./mcpExtensionSource.ts";
 
 const RESERVED_PI_LAUNCH_ARGUMENTS = new Set([
@@ -314,6 +318,10 @@ export function buildPiRpcLaunch(input: {
   ) {
     args.push("--extension", input.extensionPath);
   }
+  const hubMemoryRule =
+    hasT3Extension && hubStateDir && hubInstanceId
+      ? resolveInstanceMemoryRuleSync(hubStateDir, hubInstanceId).text
+      : "";
   const environment = { ...input.environment };
   // MCP credentials belong to this T3 session; discard inherited server/parent credentials.
   delete environment[T3_MCP_URL_ENV];
@@ -321,6 +329,7 @@ export function buildPiRpcLaunch(input: {
   delete environment[T3_MCP_BROWSER_TOOLS_ENV];
   delete environment[T3_PI_MCP_EXTENSION_PATH_ENV];
   delete environment[T3_USER_HTTP_MCP_SERVERS_ENV];
+  delete environment[T3_USER_MEMORY_RULE_ENV];
   delete environment.T3_FORK_TOOLS_HUB_STATE_DIR;
   delete environment.T3_FORK_TOOLS_HUB_INSTANCE_ID;
 
@@ -351,6 +360,9 @@ export function buildPiRpcLaunch(input: {
             [T3_PI_RUNTIME_MODE_ENV]:
               input.runtimeMode === "auto" ? "approval-required" : input.runtimeMode,
           }
+        : {}),
+      ...(hasT3Extension && hubMemoryRule.length > 0
+        ? { [T3_USER_MEMORY_RULE_ENV]: hubMemoryRule }
         : {}),
       ...(hasT3Mcp && input.mcpSession !== undefined
         ? {

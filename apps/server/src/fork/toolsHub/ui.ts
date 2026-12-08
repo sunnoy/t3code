@@ -87,6 +87,7 @@ export const TOOLS_HUB_HTML = `<!doctype html>
       <div class="tabs">
         <button class="tab active" data-tab="skills">Skills</button>
         <button class="tab" data-tab="mcp">MCP Servers</button>
+        <button class="tab" data-tab="memory">Memory / Rules</button>
       </div>
       <button id="btnRescan">重新扫描</button>
       <button id="btnSave" class="primary">保存并同步</button>
@@ -166,6 +167,48 @@ export const TOOLS_HUB_HTML = `<!doctype html>
           <strong>从本机各 Agent 私有配置发现的 MCP（可一键导入）</strong>
         </div>
         <div id="discoveredList" class="row" style="gap:10px"></div>
+      </div>
+    </section>
+
+    <section id="tab-memory" class="hidden">
+      <div class="card">
+        <div class="row between" style="margin-bottom:10px">
+          <div>
+            <strong>统一规则 / Memory 运行时注入（零软链）</strong>
+            <div class="hint">自动注入 Claude (systemPrompt.append)、Codex (additionalContext，上限 4000 字符)、Antigravity (ACP systemPrompt.append)、Pi (before_agent_start)</div>
+          </div>
+          <label class="row"><input type="checkbox" id="memEnabled" /> 启用统一规则注入</label>
+        </div>
+
+        <div style="margin-bottom:12px">
+          <div class="row between" style="margin-bottom:6px">
+            <span class="hint">外部规则文件（可选，启动会话时实时读盘拼接，如 USER.md）</span>
+            <div class="row">
+              <input type="text" id="newMemFile" placeholder="文件绝对路径 (如 ~/Documents/git-repo/my-skills/user-memory/USER.md)" style="width:420px" />
+              <button id="btnAddMemFile">+ 添加文件</button>
+            </div>
+          </div>
+          <div id="memFilesList" class="src-list"></div>
+        </div>
+
+        <label style="display:grid;gap:6px">
+          <span class="hint">全局统一规则正文（Markdown，拼在外部规则文件之后，对全部实例生效）</span>
+          <textarea id="memInlineRule" rows="10" style="width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px" placeholder="可直接在这里编写统一全局规则，例如回复语言、架构原则、交付偏好等..."></textarea>
+        </label>
+        <div class="row between" style="margin-top:8px">
+          <span id="memCharHint" class="hint"></span>
+          <span class="hint">生效时机：Codex / Pi 每轮生效；Claude / Antigravity 新会话生效。</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong style="display:block;margin-bottom:10px">按实例开关与专属追加规则（可选）</strong>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th style="width:180px">实例</th><th class="center" style="width:80px">启用</th><th>专属追加规则（仅对该实例生效）</th><th class="center" style="width:100px">合并总字数</th></tr></thead>
+            <tbody id="memInstBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
   </div>

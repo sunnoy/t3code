@@ -9,6 +9,7 @@ import {
   antigravityProfileDirectoryForInstance,
   buildAntigravitySkillsJsonPayload,
   readToolsHubConfigSync,
+  resolveInstanceMemoryRuleSync,
   resolveInstanceToolsHubSync,
   scanToolsHubSourcesSync,
   syncAntigravityInstanceSkillsSync,
@@ -126,6 +127,42 @@ describe("toolsHub", () => {
     );
     expect(written).toEqual({
       entries: [{ path: src, include_only: ["alpha"] }],
+    });
+  });
+
+  it("resolves unified memory rules from files, inline text, and per-instance overrides", () => {
+    const root = makeTempDir("t3-tools-hub-mem-");
+    const stateDir = NodePath.join(root, "state");
+    const ruleFile = NodePath.join(root, "USER.md");
+    NodeFS.writeFileSync(ruleFile, "Global rule from file.");
+
+    writeToolsHubConfigSync(stateDir, {
+      version: 1,
+      sources: [],
+      enabledSkills: [],
+      instanceOverrides: {},
+      memory: {
+        enabled: true,
+        files: [ruleFile],
+        inlineRule: "Inline global rule.",
+        instanceOverrides: {
+          claudeAgent: { extraRule: "Claude extra." },
+          pi: { disabled: true },
+        },
+      },
+    });
+
+    expect(resolveInstanceMemoryRuleSync(stateDir, "codex")).toEqual({
+      active: true,
+      text: "Global rule from file.\n\nInline global rule.",
+    });
+    expect(resolveInstanceMemoryRuleSync(stateDir, "claudeAgent")).toEqual({
+      active: true,
+      text: "Global rule from file.\n\nInline global rule.\n\nClaude extra.",
+    });
+    expect(resolveInstanceMemoryRuleSync(stateDir, "pi")).toEqual({
+      active: true,
+      text: "",
     });
   });
 });

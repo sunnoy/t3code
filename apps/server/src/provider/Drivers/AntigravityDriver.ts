@@ -109,7 +109,10 @@ import { DeferringFailedCheck } from "@t3tools/provider-core/server/managedProvi
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { readProviderStatusCache, resolveProviderStatusCachePath } from "../providerStatusCache.ts";
 import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
-import { syncAntigravityInstanceSkillsSync } from "@t3tools/shared/toolsHub";
+import {
+  resolveInstanceMemoryRuleSync,
+  syncAntigravityInstanceSkillsSync,
+} from "@t3tools/shared/toolsHub";
 
 const DRIVER = ProviderDriverKind.make("antigravity");
 const decodeSettings = Schema.decodeSync(AntigravitySettings);
@@ -754,8 +757,15 @@ export const AntigravityDriver: ProviderDriver<
           : { ...processEnvironment, ...threadEnvironment },
         profileMcpLogFile,
       );
+      const hubMemoryRule = resolveInstanceMemoryRuleSync(host.paths.stateDir, instanceId).text;
+      const mergedSystemPromptAppend = [runtimeInput.sessionSystemPromptAppend, hubMemoryRule]
+        .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+        .join("\n\n");
       const runtime = yield* makeAntigravityAcpRuntime({
         ...runtimeInput,
+        ...(mergedSystemPromptAppend
+          ? { sessionSystemPromptAppend: mergedSystemPromptAppend }
+          : {}),
         authMethod: auth.authMethod,
         childProcessSpawner: spawner,
         spawn,
