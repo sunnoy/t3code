@@ -147,10 +147,12 @@ effectIt.effect.each([false, true])(
       );
       expect(install.status).toBe(allowed ? 403 : 200);
       expect(local.download).toHaveBeenCalledTimes(allowed ? 0 : 1);
+      const cloud = yield* call(payload.text, "xai");
+      expect(cloud.status).toBe(allowed ? 422 : 403);
       expect(start).toHaveBeenCalledTimes(allowed ? 1 : 0);
       if (allowed) {
         expect(yield* Effect.promise(() => response.json())).toEqual({ token: "stream-token" });
-        expect(start).toHaveBeenCalledWith("local", payload);
+        expect(start).toHaveBeenCalledWith(payload);
         expect((yield* call("a".repeat(SPEECH_SYNTHESIS_MAX_TEXT + 1))).status).toBe(400);
         expect(start).toHaveBeenCalledTimes(1);
         start.mockReturnValueOnce(
@@ -264,7 +266,7 @@ effectIt.effect(
       });
       const linkSynthesis = vi.fn();
       const local = Layer.mock(LocalSpeechSynthesis.LocalSpeechSynthesis)({
-        wordTiming: Effect.succeed(undefined),
+        wordTiming: Effect.undefined,
         catalog: Effect.succeed({
           ...EMPTY_SPEECH_SYNTHESIS_CATALOG,
           models: [
@@ -313,6 +315,7 @@ effectIt.effect(
             }),
           ),
           Layer.provide(clearingSettings),
+          Layer.provide(Layer.mock(MathSpeech.MathSpeech)({})),
           Layer.provide(dependencies),
           Layer.provide(HttpServer.layerServices),
           Layer.provide(NodeServices.layer),
@@ -325,6 +328,8 @@ effectIt.effect(
         Effect.promise(() =>
           handler(new Request(`http://localhost/api/voice/cloud/${path}`, init), context),
         );
+      const oauth = yield* call("openrouter/callback?state=fixture&code=fixture");
+      expect(oauth.status).toBe(404);
       const keys = yield* call("keys");
       expect(yield* Effect.promise(() => keys.json())).toEqual({
         openai: false,

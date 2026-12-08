@@ -1,4 +1,4 @@
-import { SpeechSynthesisError } from "@t3tools/contracts";
+import { OpenRouterSignInError, SpeechSynthesisError } from "@t3tools/contracts";
 import { decodeSpeechPcmRequest } from "@t3tools/shared/speech";
 import {
   AuthFilesystemReadScope,
@@ -138,7 +138,10 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
         Effect.fn("environment.voice.synthesisModels")(function* (args) {
           yield* guard(args.endpoint.identifier);
           if (args.params.provider !== "local")
-            return yield* new SpeechSynthesisError({ provider: args.params.provider, reason: "unavailable" });
+            return yield* new SpeechSynthesisError({
+              provider: args.params.provider,
+              reason: "unavailable",
+            });
           const catalog = yield* local.catalog.pipe(Effect.flatMap(withoutCatalogHostPaths));
           return yield* withWordTiming(catalog);
         }),
@@ -147,13 +150,17 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
         "startSynthesis",
         Effect.fn("environment.voice.startSynthesis")(function* (args) {
           yield* guard(args.endpoint.identifier);
-          const token = yield* synthesisStreams.start(args.params.provider, args.payload).pipe(
+          if (args.params.provider !== "local")
+            return yield* new SpeechSynthesisError({
+              provider: args.params.provider,
+              reason: "unavailable",
+            });
+          const token = yield* synthesisStreams.start(args.payload).pipe(
             Effect.catchTags({
               SpeechSynthesisError: (error) =>
                 Effect.fail(
                   new SpeechSynthesisError({ provider: error.provider, reason: error.reason }),
                 ),
-              ServerSettingsError: (error) => failEnvironmentInternal("internal_error", error),
             }),
           );
           return { token };
@@ -260,7 +267,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
         "finishOpenRouterSignIn",
         Effect.fn("environment.voice.finishOpenRouterSignIn")(function* (args) {
           yield* guard(args.endpoint.identifier, AuthSettingsWriteScope);
-          return yield* failEnvironmentInvalidRequest("speech_unavailable");
+          return yield* new OpenRouterSignInError({ reason: "unavailable" });
         }),
       )
       .handle(
@@ -270,7 +277,9 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
           return { status: "expired" as const };
         }),
       )
-      .handleRaw("openRouterCallback", () => Effect.succeed(HttpServerResponse.empty({ status: 404 })))
+      .handleRaw("openRouterCallback", () =>
+        Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+      )
       .handle(
         "cloudModels",
         Effect.fn("environment.voice.cloudModels")(function* (args) {

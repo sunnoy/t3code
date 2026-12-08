@@ -545,24 +545,30 @@ export function ReadAloudSection() {
                     ))}
                   </ListSection>
                 )}
-                {environments.map((environment) => (
-                  <ListSection
-                    key={environment.environmentId}
-                    title={gt`Cloud via ${{ environment: environment.label }}`}
-                  >
-                    {CloudSpeechSynthesisProvider.literals.map((provider) => (
-                      <ListChoiceRow
-                        key={provider}
-                        label={READ_ALOUD_LABELS[provider]}
-                        selected={
-                          settings.provider === provider &&
-                          settings.environmentId === environment.environmentId
-                        }
-                        onPress={() => chooseCloud(provider, environment.environmentId)}
-                      />
-                    ))}
-                  </ListSection>
-                ))}
+                {environments
+                  .filter(
+                    (environment) =>
+                      environment.serverConfig?.environment.capabilities.cloudVoiceTranscription ===
+                      true,
+                  )
+                  .map((environment) => (
+                    <ListSection
+                      key={environment.environmentId}
+                      title={gt`Cloud via ${{ environment: environment.label }}`}
+                    >
+                      {CloudSpeechSynthesisProvider.literals.map((provider) => (
+                        <ListChoiceRow
+                          key={provider}
+                          label={READ_ALOUD_LABELS[provider]}
+                          selected={
+                            settings.provider === provider &&
+                            settings.environmentId === environment.environmentId
+                          }
+                          onPress={() => chooseCloud(provider, environment.environmentId)}
+                        />
+                      ))}
+                    </ListSection>
+                  ))}
               </>
             ) : sheet === "speed" ? (
               <ListSection>

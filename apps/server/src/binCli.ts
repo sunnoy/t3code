@@ -1,3 +1,4 @@
+import { FORK_CLI_BRAND, formatForkCliVersion } from "./cliVersion.ts";
 import { doctorCommand } from "./cli/doctor.ts";
 import { policyCommand } from "./cli/policy.ts";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -77,9 +78,6 @@ const connectUnavailableCommand = Command.make("connect", {
     ),
   ),
 );
-
-const FORK_CLI_BRAND = "T3C Code (sunnoy/t3code fork)";
-const formatForkCliVersion = (version = packageJson.version) => `${FORK_CLI_BRAND} v${version}`;
 
 export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
   Command.make("t3", { ...sharedServerCommandFlags }).pipe(

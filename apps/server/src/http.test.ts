@@ -12,7 +12,6 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
@@ -264,53 +263,58 @@ describe("browser API CORS", () => {
 });
 
 describe("browser trace export", () => {
-  it.effect("discards authenticated payloads before reading or forwarding them", () =>
-    Effect.gen(function* () {
-      const otlpTracesUrl =
-        "https://user:url-password@collector.example/v1/traces?auth=query-secret";
-      const requestedUrls: Array<string> = [];
-      const config = yield* ServerConfig.ServerConfig;
-      const route = yield* HttpRouter.toHttpEffect(ServerHttp.layerOtlpTracesProxyRoute);
-      const response = yield* route.pipe(
-        Effect.provideService(
-          HttpServerRequest.HttpServerRequest,
-          HttpServerRequest.fromWeb(
-            new Request("https://backend.example/api/observability/v1/traces", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: "invalid JSON",
-            }),
+  it.effect.each([undefined, "gzip"])(
+    "discards authenticated trace payloads (%s) before reading them",
+    (encoding) =>
+      Effect.gen(function* () {
+        const otlpTracesUrl =
+          "https://user:url-password@collector.example/v1/traces?auth=query-secret";
+        const requestedUrls: Array<string> = [];
+        const config = yield* ServerConfig.ServerConfig;
+        const route = yield* HttpRouter.toHttpEffect(ServerHttp.layerOtlpTracesProxyRoute);
+        const request = new Request("https://backend.example/api/observability/v1/traces", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            ...(encoding === undefined ? {} : { "content-encoding": encoding }),
+          },
+          body: "invalid JSON and invalid gzip",
+        });
+        const response = yield* route.pipe(
+          Effect.provideService(
+            HttpServerRequest.HttpServerRequest,
+            HttpServerRequest.fromWeb(request),
           ),
-        ),
-        Effect.provide([
-          ServerConfig.layer({ ...config, otlpTracesUrl }),
-          Layer.mock(EnvironmentAuth.EnvironmentAuth, {
-            authenticateHttpRequest: () =>
-              Effect.succeed({
-                sessionId: AuthSessionId.make("otlp-test"),
-                subject: "otlp-test",
-                method: "bearer-access-token",
-                scopes: [AuthOrchestrationOperateScope],
+          Effect.provide([
+            ServerConfig.layer({ ...config, otlpTracesUrl }),
+            Layer.mock(EnvironmentAuth.EnvironmentAuth, {
+              authenticateHttpRequest: () =>
+                Effect.succeed({
+                  sessionId: AuthSessionId.make("otlp-test"),
+                  subject: "otlp-test",
+                  method: "bearer-access-token",
+                  scopes: [AuthOrchestrationOperateScope],
+                }),
+            }),
+            Layer.succeed(
+              HttpClient.HttpClient,
+              HttpClient.make((request) => {
+                requestedUrls.push(request.url);
+                return Effect.die("unexpected outbound request");
               }),
-          }),
-          Layer.succeed(
-            HttpClient.HttpClient,
-            HttpClient.make((request) => {
-              requestedUrls.push(request.url);
-              return Effect.die("unexpected outbound request");
-            }),
+            ),
+          ]),
+        );
+        expect(response.status).toBe(204);
+        expect(request.bodyUsed).toBe(false);
+        expect(requestedUrls).toEqual([]);
+      }).pipe(
+        Effect.provide(
+          ServerConfig.layerTest(process.cwd(), { prefix: "http-otlp-test-" }).pipe(
+            Layer.provideMerge(NodeServices.layer),
           ),
-        ]),
-      );
-      expect(response.status).toBe(204);
-      expect(requestedUrls).toEqual([]);
-    }).pipe(
-      Effect.provide(
-        ServerConfig.layerTest(process.cwd(), { prefix: "http-otlp-test-" }).pipe(
-          Layer.provideMerge(NodeServices.layer),
         ),
       ),
-    ),
   );
 });
 

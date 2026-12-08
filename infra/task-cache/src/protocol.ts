@@ -17,4 +17,4 @@ export { Observations } from "../vendor/vite-plus-remote-cache-cloudflare/src/ob
 
 export const keys = githubKeys();
 
-export { authorizeCacheWrite } from "./telemetryAuth.ts";
+export { authorizeCacheWrite } from "./writeAuth.ts";

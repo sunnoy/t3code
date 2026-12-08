@@ -71,7 +71,7 @@ export const layer = Worker.make(
       ]),
     );
     yield* Cloudflare.Workers.cron("* * * * *", () =>
-      Cleanup.run().pipe(Effect.provide(runtime), Effect.orDie),
+      Cleanup.run().pipe(Effect.provide(runtime), Effect.withTracerEnabled(false), Effect.orDie),
     );
     return {
       fetch: Effect.gen(function* () {
@@ -83,7 +83,7 @@ export const layer = Worker.make(
         const context = yield* Cloudflare.Workers.WorkerExecutionContext;
         const cache = yield* Cache.Cache;
         return HttpServerResponse.fromWeb(yield* cache.handle(request, context.raw));
-      }).pipe(Effect.provide(runtime)),
+      }).pipe(Effect.provide(runtime), Effect.withTracerEnabled(false)),
     };
   }).pipe(
     Effect.provide([
