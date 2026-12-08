@@ -2,7 +2,6 @@ import {
   SPEECH_SYNTHESIS_AUDIO_PATH,
   SpeechSynthesisError,
   type SpeechSynthesisLevel,
-  type SpeechSynthesisProvider,
   type SpeechSynthesisRequest,
   type SpeechSynthesisTimings,
   type SpeechSynthesisWord,
@@ -81,9 +80,8 @@ export class SpeechSynthesisStreams extends Context.Service<
   {
     /** Resolves with a token once the first audio exists, so provider errors surface here. */
     readonly start: (
-      provider: SpeechSynthesisProvider,
       request: SpeechSynthesisRequest,
-    ) => Effect.Effect<string, SpeechSynthesisError | ServerSettingsError>;
+    ) => Effect.Effect<string, SpeechSynthesisError>;
     /**
      * The audio from its start, or from the frame playing at `at` seconds, then live as it is
      * produced; `undefined` after failure or expiry, or before that audio exists.
@@ -123,13 +121,10 @@ const make = Effect.gen(function* () {
   });
 
   const start = Effect.fn("SpeechSynthesisStreams.start")(function* (
-    provider: SpeechSynthesisProvider,
     request: SpeechSynthesisRequest,
   ) {
-    if (provider !== "local")
-      return yield* new SpeechSynthesisError({ provider, reason: "unavailable" });
     const source = local.stream(request);
-    const first = yield* Deferred.make<void, SpeechSynthesisError | ServerSettingsError>();
+    const first = yield* Deferred.make<void, SpeechSynthesisError>();
     const job: Job = {
       chunks: [],
       words: [],
@@ -313,11 +308,11 @@ const make = Effect.gen(function* () {
                   ? Effect.void
                   : job.chunks.length
                     ? Effect.void
-                    : Effect.logWarning("Speech synthesis produced no audio.", { provider }).pipe(
+                    : Effect.logWarning("Speech synthesis produced no audio.").pipe(
                         Effect.andThen(
                           Deferred.fail(
                             first,
-                            new SpeechSynthesisError({ provider, reason: "unavailable" }),
+                            new SpeechSynthesisError({ provider: "local", reason: "unavailable" }),
                           ),
                         ),
                       ),

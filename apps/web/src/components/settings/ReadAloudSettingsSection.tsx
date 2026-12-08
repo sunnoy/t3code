@@ -815,7 +815,7 @@ export function ReadAloudSettingsSection() {
                         ))}
                       </SelectGroup>
                     )}
-                    {environments.map((environment) => (
+                    {environments.filter((environment) => environment.serverConfig?.environment.capabilities.cloudVoiceTranscription === true).map((environment) => (
                       <SelectGroup key={environment.environmentId}>
                         <SelectGroupLabel>
                           <T>

@@ -2060,9 +2060,7 @@ it.effect.each([
             capabilities,
             ...(canResumeAfterRestart === undefined ? {} : { canResumeAfterRestart }),
             ...(runtimeIdleTimeoutMs === undefined ? {} : { runtimeIdleTimeoutMs }),
-          }).pipe(
-            Layer.provide(Layer.succeed(HostProcess.Environment, {})),
-          ),
+          }).pipe(Layer.provide(Layer.succeed(HostProcess.Environment, {}))),
         ),
       );
     }),

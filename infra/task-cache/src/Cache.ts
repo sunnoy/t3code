@@ -132,15 +132,10 @@ const make = Effect.gen(function* () {
                   }),
               );
               const stats = new Observations();
-              yield* Effect.addFinalizer(() =>
-                Effect.annotateCurrentSpan(
-                  Object.fromEntries(
-                    Object.entries(stats.toJSON()).map(([key, value]) => [`cache.${key}`, value]),
-                  ),
-                ),
-              );
               if (!writing) yield* checkLimit(operation);
-              const scope = yield* protocol("scope", () => getScope(bindings.INDEX, "t3code", stats));
+              const scope = yield* protocol("scope", () =>
+                getScope(bindings.INDEX, "t3code", stats),
+              );
               if (writing) {
                 if (developer !== undefined && !scope.writes_enabled) {
                   return yield* new CacheError({ status: 403, reason: "developer_write_denied" });

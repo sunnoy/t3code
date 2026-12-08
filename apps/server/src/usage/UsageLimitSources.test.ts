@@ -21,11 +21,8 @@ import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { collectLimitAccounts } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as PubSub from "effect/PubSub";
-import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -128,7 +125,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
   let oversized = false;
   const client = HttpClient.make((request, url) =>
     Effect.sync(() => {
-      expect(url.href).toBe("https://quota.test/v1");
+      expect(url.href).toBe("https://quota.test/v1?scope=fixture");
       expect(request.headers.authorization).toBeUndefined();
       return HttpClientResponse.fromWeb(
         request,
@@ -177,7 +174,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
         usageLimitSources: {
           [UsageLimitSourceId.make("quota")]: {
             kind: "http",
-            url: "https://quota.test/v1",
+            url: "https://quota.test/v1?scope=fixture",
             managementKey: "",
             enabled: true,
           },
@@ -187,7 +184,6 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
         shouldRunScopeWork: () => Effect.succeed(false),
       }),
       Layer.succeed(HttpClient.HttpClient, client),
-      NodeCrypto.layer,
     ]),
   );
 });
@@ -232,15 +228,9 @@ it.effect("names an anonymous HTTP quota source by its exact path", () =>
           ),
         ),
       ),
-      NodeCrypto.layer,
     ]),
   ),
 );
-
-      NodeCrypto.layer,
-    ]),
-  );
-});
 
 const NOW = Date.parse("2026-11-13T12:00:00.000Z");
 const at = (hours: number) => DateTime.formatIso(DateTime.makeUnsafe(NOW + hours * 3_600_000));
