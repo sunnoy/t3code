@@ -7,7 +7,10 @@ import {
   T3_MCP_URL_ENV,
   T3_PI_RUNTIME_MODE_ENV,
   T3_PI_MCP_EXTENSION_PATH_ENV,
+  T3_USER_HTTP_MCP_SERVERS_ENV,
 } from "./mcpExtensionSource.ts";
+import { writeToolsHubConfigSync } from "@t3tools/shared/toolsHub";
+import { McpServerName } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -203,6 +206,72 @@ describe("materializePiT3McpExtension", () => {
       yield* Fiber.join(writer);
       yield* Fiber.interrupt(reader);
       expect(anomalies).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("injects zero-symlink skills from toolsHub and forwards HTTP MCP servers", () =>
+    Effect.gen(function* () {
+      const fs = yield* NodeFS.FileSystem;
+      const path = yield* NodePath.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-pi-hub-" });
+      const skillsRoot = path.join(root, "skills");
+      const alphaDir = path.join(skillsRoot, "alpha");
+      const betaDir = path.join(skillsRoot, "beta");
+      yield* fs.makeDirectory(alphaDir, { recursive: true });
+      yield* fs.makeDirectory(betaDir, { recursive: true });
+      yield* fs.writeFileString(path.join(alphaDir, "SKILL.md"), "---\nname: alpha\n---\n");
+      yield* fs.writeFileString(path.join(betaDir, "SKILL.md"), "---\nname: beta\n---\n");
+
+      const stateDir = path.join(root, "state");
+      writeToolsHubConfigSync(stateDir, {
+        version: 1,
+        sources: [{ id: "my", path: skillsRoot }],
+        enabledSkills: ["alpha"],
+        instanceOverrides: {},
+      });
+
+      const launch = buildPiRpcLaunch({
+        launchArgs: [],
+        environment: {
+          T3_FORK_TOOLS_HUB_STATE_DIR: stateDir,
+          T3_FORK_TOOLS_HUB_INSTANCE_ID: "pi",
+        },
+        mcpSession: {
+          ...mcpSession,
+          tools: {
+            servers: [
+              {
+                name: McpServerName.make("zzj"),
+                transport: {
+                  type: "http",
+                  url: "http://127.0.0.1:43123/mcp/up/zzj",
+                  headers: [
+                    { name: "Authorization", value: "Bearer secret-pi-token", sensitive: true },
+                  ],
+                },
+              },
+            ],
+            disabledSkills: [],
+            fingerprint: "fp",
+          },
+        },
+        extensionPath: "/tmp/cache/pi-t3-mcp-extension.ts",
+      });
+
+      assert.include(launch.args, "--no-skills");
+      assert.include(launch.args, "--skill");
+      assert.include(launch.args, alphaDir);
+      assert.notInclude(launch.args, betaDir);
+      assert.isUndefined(launch.env.T3_FORK_TOOLS_HUB_STATE_DIR);
+      assert.isUndefined(launch.env.T3_FORK_TOOLS_HUB_INSTANCE_ID);
+      const forwarded = JSON.parse(launch.env[T3_USER_HTTP_MCP_SERVERS_ENV] ?? "[]");
+      expect(forwarded).toEqual([
+        {
+          name: "zzj",
+          url: "http://127.0.0.1:43123/mcp/up/zzj",
+          headers: { Authorization: "Bearer secret-pi-token" },
+        },
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

@@ -210,6 +210,7 @@ import {
   discoverClaudeSkills,
   readClaudeSettingsEnv,
 } from "../../provider/Drivers/ClaudeSkills.ts";
+import { resolveInstanceToolsHubSync } from "@t3tools/shared/toolsHub";
 import {
   compileClaudeModelSelection,
   type CompiledClaudeModelSelection,
@@ -2881,8 +2882,20 @@ export function makeClaudeQueryOptions(input: {
   if (requestThinkingSummaries && extraArgs["thinking-display"] === undefined) {
     extraArgs["thinking-display"] = "summarized";
   }
-  const pluginDirectories =
-    input.settings === undefined ? [] : claudeLaunchArgPluginDirectories(input.settings.launchArgs);
+  const hubStateDir = input.environment?.T3_FORK_TOOLS_HUB_STATE_DIR?.trim();
+  const hubInstanceId = input.environment?.T3_FORK_TOOLS_HUB_INSTANCE_ID?.trim();
+  const hubPluginDirectories =
+    hubStateDir && hubInstanceId
+      ? resolveInstanceToolsHubSync(hubStateDir, hubInstanceId).enabledSkills.map(
+          (skill) => skill.dirPath,
+        )
+      : [];
+  const pluginDirectories = [
+    ...(input.settings === undefined
+      ? []
+      : claudeLaunchArgPluginDirectories(input.settings.launchArgs)),
+    ...hubPluginDirectories,
+  ];
   // A bare --plugin-dir still reaches Claude, which reports the missing path.
   if (launchArgPluginDir === null) extraArgs["plugin-dir"] = null;
   const threadIdentity: ClaudeAgentSdkThreadIdentity = input.resume

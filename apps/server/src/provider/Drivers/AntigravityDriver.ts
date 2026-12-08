@@ -109,6 +109,7 @@ import { DeferringFailedCheck } from "@t3tools/provider-core/server/managedProvi
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { readProviderStatusCache, resolveProviderStatusCachePath } from "../providerStatusCache.ts";
 import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
+import { syncAntigravityInstanceSkillsSync } from "@t3tools/shared/toolsHub";
 
 const DRIVER = ProviderDriverKind.make("antigravity");
 const decodeSettings = Schema.decodeSync(AntigravitySettings);
@@ -640,6 +641,7 @@ export const AntigravityDriver: ProviderDriver<
         baseEnv: processEnvironment,
         auth,
         userHome,
+        toolsHub: { stateDir: host.paths.stateDir, instanceId },
       }).pipe(
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(Path.Path, path),
@@ -1284,7 +1286,10 @@ export const AntigravityDriver: ProviderDriver<
       snapshotForCwd: (cwd) =>
         !enabled
           ? provider.snapshot.getSnapshot
-          : discoverAntigravitySkills({ cwd, userHome, profileDirectory }).pipe(
+          : Effect.sync(() =>
+              syncAntigravityInstanceSkillsSync(host.paths.stateDir, instanceId),
+            ).pipe(
+              Effect.andThen(discoverAntigravitySkills({ cwd, userHome, profileDirectory })),
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.provideService(Path.Path, path),
               Effect.flatMap((skills) => provider.snapshotForCwd(cwd, skills)),

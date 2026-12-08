@@ -1,5 +1,6 @@
-import { trimUnescapedCliArgEdges } from "@t3tools/contracts";
+import { mcpServerVariableRecord, trimUnescapedCliArgEdges } from "@t3tools/contracts";
 import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
+import { resolveInstanceToolsHubSync } from "@t3tools/shared/toolsHub";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
@@ -12,6 +13,7 @@ import {
   T3_MCP_URL_ENV,
   T3_PI_RUNTIME_MODE_ENV,
   T3_PI_MCP_EXTENSION_PATH_ENV,
+  T3_USER_HTTP_MCP_SERVERS_ENV,
 } from "./mcpExtensionSource.ts";
 
 const RESERVED_PI_LAUNCH_ARGUMENTS = new Set([
@@ -276,6 +278,20 @@ export function buildPiRpcLaunch(input: {
       : input.launchArgs;
   const launchArgs =
     input.disableTools === true ? withoutToolSelectionArgs(extensionSafeArgs) : extensionSafeArgs;
+  const hubStateDir = input.environment.T3_FORK_TOOLS_HUB_STATE_DIR?.trim();
+  const hubInstanceId = input.environment.T3_FORK_TOOLS_HUB_INSTANCE_ID?.trim();
+  const hubResolved =
+    input.disableTools !== true &&
+    hubStateDir &&
+    hubInstanceId &&
+    !launchArgs.includes("--no-skills") &&
+    !launchArgs.includes("-ns")
+      ? resolveInstanceToolsHubSync(hubStateDir, hubInstanceId)
+      : undefined;
+  const hubSkillArgs =
+    hubResolved?.active === true
+      ? ["--no-skills", ...hubResolved.enabledSkills.flatMap((skill) => ["--skill", skill.dirPath])]
+      : [];
   const args = [
     "--mode",
     "rpc",
@@ -285,6 +301,7 @@ export function buildPiRpcLaunch(input: {
         ? ["--session", input.sessionPath]
         : []),
     ...launchArgs,
+    ...hubSkillArgs,
     ...(input.shortLived === true && !launchArgs.includes("--offline") ? ["--offline"] : []),
     // Restrictions must follow launch args so user flags cannot re-enable unattended tools/extensions.
     ...(input.disableExtensions === true ? ["--no-extensions"] : []),
@@ -303,6 +320,24 @@ export function buildPiRpcLaunch(input: {
   delete environment[T3_MCP_BEARER_ENV];
   delete environment[T3_MCP_BROWSER_TOOLS_ENV];
   delete environment[T3_PI_MCP_EXTENSION_PATH_ENV];
+  delete environment[T3_USER_HTTP_MCP_SERVERS_ENV];
+  delete environment.T3_FORK_TOOLS_HUB_STATE_DIR;
+  delete environment.T3_FORK_TOOLS_HUB_INSTANCE_ID;
+
+  const userHttpMcpServers =
+    hasT3Mcp && input.mcpSession?.tools?.servers
+      ? input.mcpSession.tools.servers.flatMap((server) =>
+          server.transport.type === "http"
+            ? [
+                {
+                  name: server.name,
+                  url: server.transport.url,
+                  headers: mcpServerVariableRecord(server.transport.headers),
+                },
+              ]
+            : [],
+        )
+      : [];
 
   return {
     args,
@@ -325,6 +360,9 @@ export function buildPiRpcLaunch(input: {
             [T3_MCP_BEARER_ENV]: bearerTokenFromAuthorizationHeader(
               input.mcpSession.authorizationHeader,
             ),
+            ...(userHttpMcpServers.length > 0
+              ? { [T3_USER_HTTP_MCP_SERVERS_ENV]: JSON.stringify(userHttpMcpServers) }
+              : {}),
           }
         : {}),
     },

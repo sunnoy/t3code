@@ -11,6 +11,7 @@ import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
 import { parse as parseYamlDocument } from "yaml";
 
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import { resolveInstanceToolsHubSync } from "@t3tools/shared/toolsHub";
 
 import { claudeAccountConfigPath, readClaudeOauthAccount } from "../claudeAccountMetadata.ts";
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
@@ -911,8 +912,16 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
   const inlinePluginDirectories =
     (yield* readClaudeSettingsEnv(config, cwd, env)).CLAUDE_CODE_PLUGIN_DIRS ??
     env.CLAUDE_CODE_PLUGIN_DIRS;
+  const hubStateDir = env.T3_FORK_TOOLS_HUB_STATE_DIR?.trim();
+  const hubInstanceId = env.T3_FORK_TOOLS_HUB_INSTANCE_ID?.trim();
+  const hubPluginDirectories =
+    hubStateDir && hubInstanceId
+      ? resolveInstanceToolsHubSync(hubStateDir, hubInstanceId).enabledSkills.map(
+          (skill) => skill.dirPath,
+        )
+      : [];
   const inlinePlugins = yield* discoverInlinePluginSkillRoots(
-    claudeLaunchArgPluginDirectories(config.launchArgs),
+    [...claudeLaunchArgPluginDirectories(config.launchArgs), ...hubPluginDirectories],
     inlinePluginDirectories,
     cwd,
     enabledPlugins,
@@ -989,7 +998,12 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
         const unprefixedName = declaredName?.startsWith(`${root.prefix}:`)
           ? declaredName.slice(root.prefix.length + 1)
           : declaredName;
-        name = `${root.prefix}:${root.synced ? entry : (unprefixedName || entry).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+        const normalizedSkillName = (unprefixedName || entry).replace(/[^a-zA-Z0-9_-]/g, "-");
+        // Single-skill inline plugin dir (e.g. --plugin-dir .../skills/foo): match Claude CLI bare name.
+        name =
+          singleSkill && !root.synced && normalizedSkillName === root.prefix
+            ? root.prefix
+            : `${root.prefix}:${root.synced ? entry : normalizedSkillName}`;
         // Advertise only exact native names the shared composer grammar can invoke.
         const [mention] = `$${name}`.matchAll(SKILL_MENTION_PATTERN);
         if (mention?.[2] !== name) continue;
