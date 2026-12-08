@@ -24,7 +24,10 @@ import {
   antigravityUserSkillDirectories,
   resolveAntigravityUserHome,
 } from "./Drivers/AntigravitySkills.ts";
-import { syncAntigravityInstanceSkillsSync } from "@t3tools/shared/toolsHub";
+import {
+  resolveInstanceMemoryRuleSync,
+  syncAntigravityInstanceSkillsSync,
+} from "@t3tools/shared/toolsHub";
 
 export const ANTIGRAVITY_AUTH_STDOUT_PREFIX =
   "Open the following link to authenticate the ACP server: ";
@@ -480,6 +483,7 @@ const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(functio
   readonly userHome: string;
   readonly platform: NodeJS.Platform;
   readonly linkSkillDirectories: boolean;
+  readonly skipMemoryLinks?: boolean;
 }): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -487,12 +491,24 @@ const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(functio
   const links = antigravityUserSkillDirectories(path, input.profileDirectory);
   const targets = antigravityUserSkillDirectories(path, userGemini);
   const directoryType = input.platform === "win32" ? "junction" : "dir";
-  const configFiles = !input.linkSkillDirectories
-    ? antigravityUserConfigFiles.filter(
-        (segments) =>
-          !(segments.length === 2 && segments[0] === "config" && segments[1] === "skills.json"),
-      )
-    : antigravityUserConfigFiles;
+  const configFiles = antigravityUserConfigFiles.filter((segments) => {
+    if (
+      !input.linkSkillDirectories &&
+      segments.length === 2 &&
+      segments[0] === "config" &&
+      segments[1] === "skills.json"
+    ) {
+      return false;
+    }
+    if (
+      input.skipMemoryLinks &&
+      segments.length === 1 &&
+      (segments[0] === "GEMINI.md" || segments[0] === "AGENTS.md")
+    ) {
+      return false;
+    }
+    return true;
+  });
   for (const [link, target, type] of [
     [links[0], targets[0], directoryType],
     [links[1], targets[1], directoryType],
@@ -751,6 +767,9 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   const hubActive = input.toolsHub
     ? syncAntigravityInstanceSkillsSync(input.toolsHub.stateDir, input.toolsHub.instanceId)
     : false;
+  const hubMemoryActive = input.toolsHub
+    ? resolveInstanceMemoryRuleSync(input.toolsHub.stateDir, input.toolsHub.instanceId).active
+    : false;
   const skillsSync = hubActive ? "synced" : yield* syncAntigravityUserSkillsConfig({
     profileDirectory: geminiHome,
     userHome,
@@ -760,6 +779,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
     userHome,
     platform,
     linkSkillDirectories: skillsSync !== "synced",
+    skipMemoryLinks: hubMemoryActive,
   });
   if (platform === "win32") {
     yield* copyAntigravityUserConfigFiles({

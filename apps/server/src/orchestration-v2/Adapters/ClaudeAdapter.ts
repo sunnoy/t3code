@@ -218,7 +218,10 @@ import {
   discoverClaudeSkills,
   readClaudeSettingsEnv,
 } from "../../provider/Drivers/ClaudeSkills.ts";
-import { resolveInstanceToolsHubSync } from "@t3tools/shared/toolsHub";
+import {
+  resolveInstanceMemoryRuleSync,
+  resolveInstanceToolsHubSync,
+} from "@t3tools/shared/toolsHub";
 import {
   compileClaudeModelSelection,
   type CompiledClaudeModelSelection,
@@ -2783,6 +2786,10 @@ export function makeClaudeQueryOptions(input: {
           (skill) => skill.dirPath,
         )
       : [];
+  const hubMemoryRule =
+    hubStateDir && hubInstanceId
+      ? resolveInstanceMemoryRuleSync(hubStateDir, hubInstanceId).text
+      : "";
   const pluginDirectories = [
     ...(input.settings === undefined
       ? []
@@ -2924,6 +2931,7 @@ export function makeClaudeQueryOptions(input: {
                 ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
                 : "")),
         ...launchAppendSystemPrompt,
+        ...(hubMemoryRule ? [hubMemoryRule] : []),
       ].join("\n\n"),
     },
     ...(deviceInstructions || browserInstructions || input.onStop !== undefined

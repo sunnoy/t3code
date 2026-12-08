@@ -300,8 +300,72 @@ document.querySelectorAll(".tab").forEach((btn) => {
     btn.classList.add("active");
     $("#tab-skills").classList.toggle("hidden", btn.dataset.tab !== "skills");
     $("#tab-mcp").classList.toggle("hidden", btn.dataset.tab !== "mcp");
+    $("#tab-memory").classList.toggle("hidden", btn.dataset.tab !== "memory");
   };
 });
+
+function ensureMemory() {
+  if (!state.config.memory) {
+    state.config.memory = { enabled: false, files: [], inlineRule: "", instanceOverrides: {} };
+  }
+  if (!state.config.memory.files) state.config.memory.files = [];
+  if (!state.config.memory.instanceOverrides) state.config.memory.instanceOverrides = {};
+  return state.config.memory;
+}
+
+function renderMemory() {
+  const mem = ensureMemory();
+  $("#memEnabled").checked = Boolean(mem.enabled);
+  $("#memInlineRule").value = mem.inlineRule || "";
+  const fBox = $("#memFilesList");
+  fBox.innerHTML = "";
+  for (const fp of mem.files) {
+    const chip = document.createElement("div"); chip.className = "src-chip";
+    chip.innerHTML = '<code>' + esc(fp) + '</code>';
+    const del = document.createElement("button"); del.className = "sm danger"; del.textContent = "×";
+    del.onclick = () => { mem.files = mem.files.filter((x) => x !== fp); markDirty(true); renderMemory(); };
+    chip.appendChild(del); fBox.appendChild(chip);
+  }
+  const preview = state.memoryPreviewByInstance || {};
+  const firstLen = Object.values(preview).reduce((m, t) => Math.max(m, (t || "").length), 0);
+  const inlineLen = (mem.inlineRule || "").length;
+  const warn = firstLen > 4000 ? " (超出 Codex 4000 字符上限，将自动截断)" : "";
+  $("#memCharHint").textContent = "在线正文 " + inlineLen + " 字符 · 已保存合并最大 " + firstLen + " 字符" + warn;
+
+  const tbody = $("#memInstBody");
+  tbody.innerHTML = "";
+  for (const p of activeProviders()) {
+    const ov = mem.instanceOverrides[p.instanceId] || {};
+    const tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td><b>' + esc(p.driver + "/" + (p.displayName || p.instanceId)) + '</b><div class="hint">' + esc(p.instanceId) + '</div></td>' +
+      '<td class="center"><input type="checkbox" ' + (ov.disabled ? "" : "checked") + ' /></td>' +
+      '<td><textarea rows="2" style="width:100%;font-size:12px" placeholder="可选：仅对该实例追加的规则...">' + esc(ov.extraRule || "") + '</textarea></td>' +
+      '<td class="center hint">' + ((preview[p.instanceId] || "").length) + ' 字</td>';
+    tr.querySelector("input").onchange = (e) => {
+      const cur = mem.instanceOverrides[p.instanceId] || (mem.instanceOverrides[p.instanceId] = {});
+      cur.disabled = !e.target.checked;
+      markDirty(true);
+    };
+    tr.querySelector("textarea").oninput = (e) => {
+      const cur = mem.instanceOverrides[p.instanceId] || (mem.instanceOverrides[p.instanceId] = {});
+      cur.extraRule = e.target.value;
+      markDirty(true);
+    };
+    tbody.appendChild(tr);
+  }
+}
+
+$("#memEnabled").onchange = (e) => { ensureMemory().enabled = e.target.checked; markDirty(true); };
+$("#memInlineRule").oninput = (e) => { ensureMemory().inlineRule = e.target.value; markDirty(true); };
+$("#btnAddMemFile").onclick = () => {
+  const fp = $("#newMemFile").value.trim();
+  if (!fp) return;
+  const mem = ensureMemory();
+  if (!mem.files.includes(fp)) mem.files.push(fp);
+  $("#newMemFile").value = "";
+  markDirty(true); renderMemory();
+};
 
 $("#btnAddSrc").onclick = () => {
   const path = $("#newSrcPath").value.trim();
@@ -337,7 +401,7 @@ $("#btnSave").onclick = async () => {
   try {
     const res = await api("/api/fork/tools-hub/config", { method: "PUT", body: JSON.stringify(state.config) });
     state = res;
-    markDirty(false); renderSources(); renderSkills(); renderMcp();
+    markDirty(false); renderSources(); renderSkills(); renderMcp(); renderMemory();
     toast("已保存并同步到各实例");
   } catch (err) { toast(err.message, true); }
 };
@@ -348,7 +412,7 @@ async function load() {
     $("#authNotice").classList.add("hidden");
     $("#mainApp").classList.remove("hidden");
     markDirty(false);
-    renderSources(); renderSkills(); renderMcp();
+    renderSources(); renderSkills(); renderMcp(); renderMemory();
   } catch (err) {
     toast(err.message, true);
   }
