@@ -71,6 +71,8 @@ import {
 } from "../mcp/mcpEnvironmentReferences.ts";
 import { readLoginShellVariables } from "../os-jank.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ServerConfig from "../config.ts";
+import { resolveInstanceToolsHubSync } from "@t3tools/shared/toolsHub";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
@@ -515,6 +517,20 @@ export const layerWithOptions = (
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       /** Unreadable settings must preserve explicit browser-access opt-outs. */
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+      const serverConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+      const applyToolsHubMcpMask = (
+        instanceId: ProviderInstanceId,
+        baseTools: McpProviderSessionTools,
+      ): McpProviderSessionTools => {
+        if (Option.isNone(serverConfig)) return baseTools;
+        const hub = resolveInstanceToolsHubSync(serverConfig.value.stateDir, instanceId);
+        if (hub.disabledMcpServers.length === 0) return baseTools;
+        const blocked = new Set(hub.disabledMcpServers);
+        const filtered = baseTools.servers.filter((server) => !blocked.has(server.name));
+        return filtered.length === baseTools.servers.length
+          ? baseTools
+          : agentTools(filtered, baseTools.disabledSkills);
+      };
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
       const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
       const withEnvironmentReferences = Effect.fn(
@@ -785,8 +801,9 @@ export const layerWithOptions = (
                 const {
                   browser: browserToolsAvailable,
                   device: deviceToolsAvailable,
-                  tools,
+                  tools: rawTools,
                 } = yield* agentAccessSettings(threadId);
+                const tools = applyToolsHubMcpMask(providerInstanceId, rawTools);
                 const capabilities = new Set<
                   import("../mcp/McpInvocationContext.ts").McpCapability
                 >(["orchestration", "worktree", "pull-requests", "issues"]);

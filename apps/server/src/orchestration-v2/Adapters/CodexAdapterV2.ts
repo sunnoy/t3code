@@ -128,6 +128,7 @@ import { resolveAttachmentPath, resolveAttachmentPathById } from "../../attachme
 import * as PortScanner from "../../preview/PortScanner.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
+import { resolveInstanceToolsHubSync } from "@t3tools/shared/toolsHub";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
@@ -1775,6 +1776,7 @@ function codexThreadRuntimeParams(input: {
   readonly modelSelection?: { readonly model: string };
   readonly runtimePolicy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
   readonly reasoningEffort?: string | undefined;
+  readonly hubDisabledSkillPaths?: ReadonlyArray<string>;
 }): {
   readonly cwd?: string;
   readonly model?: string;
@@ -1835,11 +1837,14 @@ function codexThreadRuntimeParams(input: {
           }),
       // Thread config is Codex's session-flags layer, which its skill rules
       // read alongside the user's config.toml; a later name rule wins.
-      ...(tools.disabledSkills.length === 0
+      ...(tools.disabledSkills.length === 0 && (input.hubDisabledSkillPaths?.length ?? 0) === 0
         ? {}
         : {
             skills: {
-              config: tools.disabledSkills.map((name) => ({ name, enabled: false })),
+              config: [
+                ...tools.disabledSkills.map((name) => ({ name, enabled: false })),
+                ...(input.hubDisabledSkillPaths ?? []).map((path) => ({ path, enabled: false })),
+              ],
             },
           }),
     },
@@ -2432,8 +2437,34 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             if (refused) return yield* refused;
             yield* client.notify("initialized", undefined);
             yield* Ref.set(initialized, true);
+            yield* syncToolsHubExtraRoots;
           }),
         );
+        let appliedHubExtraRootsKey: string | undefined;
+        const syncToolsHubExtraRoots = Effect.suspend(() => {
+          const hub = resolveInstanceToolsHubSync(
+            adapterOptions.serverConfig.stateDir,
+            adapterOptions.instanceId,
+          );
+          if (!hub.active) return Effect.void;
+          const nextKey = hub.sourcePaths.join("\0");
+          if (appliedHubExtraRootsKey === nextKey) return Effect.void;
+          return client.request("skills/extraRoots/set", { extraRoots: [...hub.sourcePaths] }).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                appliedHubExtraRootsKey = nextKey;
+              }),
+            ),
+            Effect.ignore,
+          );
+        });
+        const hubDisabledSkillPaths = () => {
+          const hub = resolveInstanceToolsHubSync(
+            adapterOptions.serverConfig.stateDir,
+            adapterOptions.instanceId,
+          );
+          return hub.active ? hub.disabledSkills.map((skill) => skill.skillMdPath) : [];
+        };
         // A failed open is discarded, so the next turn spawns the updated binary.
         if (adapterOptions.compatibility !== undefined) yield* ensureInitialized;
         // Failing the event stream makes the session manager release this app-server.
@@ -8371,6 +8402,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           stdioMcpServers: ReadonlyArray<string>,
           params: Record<string, unknown>,
         ) {
+          yield* syncToolsHubExtraRoots;
           const resume = client.raw.request("thread/resume", { threadId, ...params });
           return yield* resume.pipe(
             Effect.catchTags({
@@ -8458,6 +8490,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   mcpSession,
                   stdioMcpServers,
                   reasoningEffort: codexReasoningEffort(models, turnInput.modelSelection),
+                  hubDisabledSkillPaths: hubDisabledSkillPaths(),
                 }),
               }).pipe(withAppServerDeadline("thread/resume"));
             }
@@ -8725,6 +8758,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                       threadId: providerThread.appThreadId,
                       mcpSession,
                       stdioMcpServers,
+                      hubDisabledSkillPaths: hubDisabledSkillPaths(),
                     }),
                   }),
                 ),
@@ -8894,6 +8928,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           ensureThread: (threadInput) =>
             rejectIfRetired.pipe(
               Effect.andThen(ensureInitialized),
+              Effect.andThen(syncToolsHubExtraRoots),
               Effect.andThen(
                 Effect.all([
                   mcpSessions.read(threadInput.threadId),
@@ -8911,6 +8946,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                       modelSelection: threadInput.modelSelection,
                       runtimePolicy: threadInput.runtimePolicy,
                       reasoningEffort: codexReasoningEffort(models, threadInput.modelSelection),
+                      hubDisabledSkillPaths: hubDisabledSkillPaths(),
                     }),
                     threadSource: IdAllocator.isDelegatedTaskThread(threadInput.threadId)
                       ? "subagent"
@@ -8959,6 +8995,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   threadId: appThreadId,
                   mcpSession: yield* readMcpSession(appThreadId),
                   stdioMcpServers,
+                  hubDisabledSkillPaths: hubDisabledSkillPaths(),
                   ...(threadInput.modelSelection === undefined
                     ? {}
                     : {
@@ -10140,6 +10177,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                     threadId: threadInput.providerThread.appThreadId,
                     mcpSession: yield* readMcpSession(threadInput.providerThread.appThreadId),
                     stdioMcpServers,
+                    hubDisabledSkillPaths: hubDisabledSkillPaths(),
                   }),
                 });
               }
@@ -10193,6 +10231,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   threadId: threadInput.targetThreadId,
                   mcpSession: yield* mcpSessions.read(threadInput.targetThreadId),
                   stdioMcpServers,
+                  hubDisabledSkillPaths: hubDisabledSkillPaths(),
                   ...(threadInput.modelSelection === undefined
                     ? {}
                     : {
