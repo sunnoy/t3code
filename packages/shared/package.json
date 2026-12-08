@@ -5,6 +5,10 @@
   "exports": {
     "./directoryEntries": "./src/directoryEntries.ts",
     "./read-aloud": "./src/readAloud.ts",
+    "./toolsHub": {
+      "types": "./src/toolsHub.ts",
+      "import": "./src/toolsHub.ts"
+    },
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"
