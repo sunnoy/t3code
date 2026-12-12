@@ -338,6 +338,9 @@ catalogs:
       version: 11.0.5
 
 overrides:
+  '@astrojs/telemetry': 3.3.3
+  '@expo/cli': 58.1.21
+  blume>@astrojs/mdx: 8.1.6
   react-native-image-viewing: 0.2.2
   '@react-native/normalize-colors': 0.88.1
   '@exodus/bytes': 1.15.1
