@@ -174,6 +174,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
   const platform = yield* HostProcess.Platform;
   const caBundlePath = yield* resolveAntigravityCaBundle(platform, input.environment);
   const profile = path.join(input.profileDirectory, "antigravity-acp");
+  const usageRoot = path.join(input.profileDirectory, "usage-home");
   const legacy = "antigravity-oauth-token";
   const unified = `${legacy}-unified`;
   const marker = `${unified}-session`;
@@ -205,7 +206,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
 
   // Older builds left a copy in the persistent usage home.
   const removeOldCopy = fs
-    .remove(path.join(input.profileDirectory, "usage-home", ".gemini", "antigravity-cli", legacy), {
+    .remove(path.join(usageRoot, ".gemini", "antigravity-cli", legacy), {
       force: true,
     })
     .pipe(Effect.ignore);
@@ -239,7 +240,8 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
         message: UPDATE_MESSAGE,
       });
     }
-    const usageHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-agy-usage-" });
+    yield* fs.makeDirectory(usageRoot, { recursive: true, mode: 0o700 });
+    const usageHome = yield* fs.makeTempDirectoryScoped({ directory: usageRoot, prefix: "probe-" });
     const logFile = path.join(usageHome, "usage.log");
     const dir = path.join(usageHome, ".gemini", "antigravity-cli");
     yield* fs.makeDirectory(dir, { recursive: true, mode: 0o700 });
@@ -278,6 +280,15 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       lastRead = undefined;
       return yield* Effect.fail("credentialChanged" as const);
     }
+    if (/please sign in/i.test(stderr.text) || /please sign in/i.test(stdout.text)) {
+      lastRead = undefined;
+      return makeUnavailableUsageLimits({
+        checkedAt,
+        reason: "unsupported",
+        message: SIGN_IN_MESSAGE,
+      });
+    }
+    if (Number(exitCode) === 0) return antigravityUsageOutputToLimits(stdout.text, checkedAt);
     if (Number(exitCode) === 0) {
       const limits = antigravityUsageOutputToLimits(stdout.text, checkedAt);
       if (!limits.windows.length) return limits;
@@ -292,14 +303,6 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
         )?.[1] ?? stored.email;
       lastRead = { token, fingerprint: stored.fingerprint, email };
       return { ...limits, cliEmail: email };
-    }
-    if (/please sign in/i.test(stderr.text)) {
-      lastRead = undefined;
-      return makeUnavailableUsageLimits({
-        checkedAt,
-        reason: "unsupported",
-        message: SIGN_IN_MESSAGE,
-      });
     }
     // An unversioned custom or PATH executable has no known version until it rejects the subcommand.
     if (/unexpected argument "usage"/.test(stderr.text)) {

@@ -643,6 +643,7 @@ const layerCloudManagedEndpointRuntime = Layer.mergeAll(
 const layerScheduledTaskWebhookOrigin = Layer.effect(
   ScheduledTaskWebhookOrigin,
   Effect.gen(function* () {
+    if (!T3_CONNECT_ENABLED) return Effect.succeed({ relayHookBaseUrl: null });
     const secrets = yield* ServerSecretStore.ServerSecretStore;
     return Effect.gen(function* () {
       const [relayUrl, tunnelConfig] = yield* Effect.all([
@@ -958,7 +959,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(layerResourceDiagnostics),
   Layer.provideMerge(TraceDiagnostics.layer),
   Layer.provideMerge(TriageService.layer.pipe(Layer.provide(GitVcsDriver.layer))),
-    Layer.provideMerge(AnalyticsService.layer),
+  Layer.provideMerge(AnalyticsService.layer),
   Layer.provideMerge(layerExternalLauncher),
   Layer.provideMerge(RemoteOpenTargets.layer.pipe(Layer.provide(ProcessRunner.layer))),
   Layer.provideMerge(

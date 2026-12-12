@@ -1,4 +1,5 @@
 import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
+import { getClerkInstance } from "@clerk/expo";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -10,11 +11,15 @@ import {
 import { setAgentAwarenessRelayTokenProvider } from "../agent-awareness/remoteRegistration";
 import { requestConnectOnboarding } from "./connectOnboarding";
 import { restoreCloudComposerDrafts } from "../../state/use-composer-drafts";
+import { CloudAuthProvider } from "./CloudAuthProvider";
 
 vi.mock("@clerk/expo", () => ({
   ClerkProvider: vi.fn(),
+  getClerkInstance: vi.fn(),
   useAuth: vi.fn(),
 }));
+
+vi.mock("@clerk/expo/resource-cache", () => ({ resourceCache: vi.fn() }));
 
 vi.mock("@clerk/expo/token-cache", () => ({
   tokenCache: {},
@@ -42,12 +47,15 @@ vi.mock("../../state/use-composer-drafts", () => ({
   restoreCloudComposerDrafts: vi.fn(async () => undefined),
 }));
 
-vi.mock("./publicConfig", () => ({
-  resolveCloudPublicConfig: vi.fn(() => ({
-    clerk: { publishableKey: null },
-    relay: { url: null },
-  })),
-  resolveRelayClerkTokenOptions: vi.fn(),
+vi.mock("expo-constants", () => ({
+  default: {
+    expoConfig: {
+      extra: {
+        clerk: { publishableKey: "pk_test_fixture", jwtTemplate: "t3-relay" },
+        relay: { url: "https://relay.example.test" },
+      },
+    },
+  },
 }));
 
 vi.mock("../agent-awareness/remoteRegistration", () => ({
@@ -79,6 +87,11 @@ afterEach(() => {
 });
 
 describe("CloudAuthProvider relay account isolation", () => {
+  it("does not attach the Clerk singleton even if an Expo build supplies Connect config", () => {
+    expect(CloudAuthProvider({ children: "paired locally" })).toBe("paired locally");
+    expect(getClerkInstance).not.toHaveBeenCalled();
+  });
+
   it("clears relay and agent-awareness credentials before cleanup can fail", async () => {
     const tokenProvider = async () => "account-1-token";
     activateCloudRelayAccount("account-1", tokenProvider);

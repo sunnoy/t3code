@@ -319,7 +319,10 @@ export function antigravityUsageEnvironment(
 ) {
   const environment: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(baseEnv)) {
-    if (!removedEnvironmentKeys.has(key.toUpperCase())) environment[key] = value;
+    const name = key.toUpperCase();
+    if (name !== "HOME" && name !== "USERPROFILE" && !removedEnvironmentKeys.has(name)) {
+      environment[key] = value;
+    }
   }
   return {
     ...environment,
