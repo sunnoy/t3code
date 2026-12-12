@@ -141,6 +141,7 @@ runs:
       working-directory: apps/mobile
       env:
         EXPO_TOKEN: ${{ inputs.expo-token }}
+        DISABLE_EAS_ANALYTICS: "1"
         ENVIRONMENT: ${{ inputs.environment }}
         PLATFORM: ${{ inputs.platform }}
       run: |
@@ -164,6 +165,7 @@ runs:
       env:
         EXPO_TOKEN: ${{ inputs.expo-token }}
         PLATFORM: ${{ inputs.platform }}
+        DISABLE_EAS_ANALYTICS: "1"
         PROFILE: ${{ inputs.profile }}
         OUTPUT: ${{ inputs.output }}
       run: |

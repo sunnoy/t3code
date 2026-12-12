@@ -243,6 +243,7 @@ packageExtensions:
 
 patchedDependencies:
   "@astrojs/telemetry@3.3.3": patches/@astrojs__telemetry@3.3.3.patch
+  "@expo/cli@58.1.21": patches/@expo__cli@58.1.21.patch
   # Mobile's GB18030 TextDecoder polyfill imports these typings; their unused Node reference would
   # give the React Native program Node's globals.
   "@exodus/bytes@1.15.1": patches/@exodus__bytes@1.15.1.patch

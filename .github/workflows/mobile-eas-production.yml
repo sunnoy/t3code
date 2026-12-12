@@ -73,6 +73,9 @@ on:
 permissions:
   contents: read
 
+env:
+  DISABLE_EAS_ANALYTICS: "1"
+
 jobs:
   production:
     name: EAS ${{ inputs.profile || 'production' }} ${{ github.event_name == 'push' && 'auto' || inputs.mode }}
