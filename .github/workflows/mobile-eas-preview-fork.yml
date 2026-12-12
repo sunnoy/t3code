@@ -23,6 +23,9 @@ on:
 permissions:
   contents: read
 
+env:
+  DISABLE_EAS_ANALYTICS: "1"
+
 jobs:
   request:
     name: Preview request
