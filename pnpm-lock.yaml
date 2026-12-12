@@ -449,6 +449,7 @@ patchedDependencies:
   '@effect/platform-node-shared@4.2.2': 95fd646fc352cb31aaf9005e7d3bbd8599d9848ba6ba9cf016908ad1fc797ab8
   '@effect/vitest@4.2.0': ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0
   '@exodus/bytes@1.15.1': ceab67463db8cb74dcb2ced48eff4cc8ae9de925ae4cd2173a59a0dfba667bd8
+  '@expo/cli@58.1.21': 453144a06fc733186b286e1830df17f62bf212b41f9eddebfb16a02c05f77690
   '@expo/ui@58.0.29': 2346ac02073363a401e85357e541055e9737bcbc1cdcb63e056cda9368fa79f6
   '@ff-labs/fff-node@0.11.0': 93f62a76399b435a76588b2bef237db0a1e85880c1ac0d0759c416e9cc579252
   '@legendapp/list@3.9.0': 76198dec175dc9c5ff9304e6a9eb67460f59acb7950021fe90e7469763f52616
@@ -18216,7 +18217,7 @@ snapshots:
 
   '@expo-google-fonts/material-symbols@0.4.38': {}
 
-  '@expo/cli@58.1.21(b377e6a6b74c734a40198402b0911509)':
+  '@expo/cli@58.1.21(patch_hash=453144a06fc733186b286e1830df17f62bf212b41f9eddebfb16a02c05f77690)(b377e6a6b74c734a40198402b0911509)':
     dependencies:
       2g: 1.0.1(typescript@6.0.3)
       '@expo/code-signing-certificates': 0.0.7
@@ -24768,7 +24769,7 @@ snapshots:
   expo@58.0.26(21442c6c0c06fd7f99a2e39b76bd3d1b):
     dependencies:
       '@babel/runtime': 7.29.7
-      '@expo/cli': 58.1.21(b377e6a6b74c734a40198402b0911509)
+      '@expo/cli': 58.1.21(patch_hash=453144a06fc733186b286e1830df17f62bf212b41f9eddebfb16a02c05f77690)(b377e6a6b74c734a40198402b0911509)
       '@expo/config': 58.0.12(supports-color@8.1.1)(typescript@6.0.3)
       '@expo/config-plugins': 58.0.13(supports-color@8.1.1)(typescript@6.0.3)
       '@expo/devtools': 58.0.2(12503aa6a87574a36af5c410483c6fdb)
