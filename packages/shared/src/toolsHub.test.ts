@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Direct filesystem setup for synchronous toolsHub tests.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Direct filesystem setup for synchronous toolsHub tests.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Direct path join for synchronous toolsHub tests.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Direct path join for synchronous toolsHub tests.
 import * as NodePath from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 

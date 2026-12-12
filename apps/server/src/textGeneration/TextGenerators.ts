@@ -190,6 +190,4 @@ export const make = Effect.gen(function* () {
   return TextGenerators.of({ runner, listModels });
 });
 
-export const layer = Layer.effect(TextGenerators, make).pipe(
-  Layer.provide(FetchHttpClient.layer),
-);
+export const layer = Layer.effect(TextGenerators, make).pipe(Layer.provide(FetchHttpClient.layer));

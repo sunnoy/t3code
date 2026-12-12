@@ -147,27 +147,28 @@ export function AddEnvironmentScreen() {
   const overlay = light ? "rgba(0, 0, 0, 0.7)" : "rgba(255, 255, 255, 0.8)";
 
   const scanHint = m(msg`On desktop, open Sharing & access or run ${{ command: "t3 pair" }}.`);
-  const signIn = T3_CONNECT_ENABLED && showSignIn ? (
-    <View key="sign-in" layout={{ gap: 8 }}>
-      <Button
-        fullWidth
-        tone="primary"
-        label={m(msg`Sign in to ${{ product: "T3 Connect" }}`)}
-        disabled={!loaded}
-        onPress={openAccount}
-      />
-      <Text
-        fontSize={14}
-        lineHeight={20}
-        color={theme.secondary}
-        numberOfLines={0}
-        textAlign="center"
-        layout={{ paddingLeft: 8, paddingRight: 8 }}
-      >
-        {m(msg("Connect to all your computers automatically."))}
-      </Text>
-    </View>
-  ) : null;
+  const signIn =
+    T3_CONNECT_ENABLED && showSignIn ? (
+      <View key="sign-in" layout={{ gap: 8 }}>
+        <Button
+          fullWidth
+          tone="primary"
+          label={m(msg`Sign in to ${{ product: "T3 Connect" }}`)}
+          disabled={!loaded}
+          onPress={openAccount}
+        />
+        <Text
+          fontSize={14}
+          lineHeight={20}
+          color={theme.secondary}
+          numberOfLines={0}
+          textAlign="center"
+          layout={{ paddingLeft: 8, paddingRight: 8 }}
+        >
+          {m(msg("Connect to all your computers automatically."))}
+        </Text>
+      </View>
+    ) : null;
 
   return (
     <View layout={{ flex: 1 }}>

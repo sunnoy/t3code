@@ -4,12 +4,12 @@
  * Stored in `<stateDir>/skills-hub.json` so native `settings.json` stays untouched
  * and official desktop clients never face schema conflicts or lost fields.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Synchronous hub lookup runs inside non-Effect launch builders across providers.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Synchronous hub lookup runs inside non-Effect launch builders across providers.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Synchronous hub lookup runs inside non-Effect launch builders across providers.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Synchronous hub lookup runs inside non-Effect launch builders across providers.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Synchronous hub lookup runs inside non-Effect launch builders across providers.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Synchronous hub lookup runs inside non-Effect launch builders across providers.
 import * as NodePath from "node:path";
 
 import {

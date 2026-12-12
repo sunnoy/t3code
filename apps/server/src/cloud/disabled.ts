@@ -59,6 +59,6 @@ export const layer = Layer.mergeAll(
       hint: null,
       fix: "Connect directly to this environment to use it from another device.",
     })),
-    latest: Effect.succeedNone,
+    latest: Effect.fn("ConnectReachability.latestDisabled")(() => Effect.succeedNone),
   }),
 );

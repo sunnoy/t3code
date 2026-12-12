@@ -1,13 +1,11 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Resolve Astro's private dependency from the installed Astro package.
-import { createRequire } from "node:module";
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Dynamic ESM imports on Windows need file URLs.
-import { pathToFileURL } from "node:url";
+import * as NodeModule from "node:module";
+import * as NodeURL from "node:url";
 import { expect, it, vi } from "vite-plus/test";
 
 it("does not collect or send Astro telemetry with a saved opt-in", async () => {
-  const resolve = createRequire(import.meta.resolve("astro/package.json"));
+  const resolve = NodeModule.createRequire(import.meta.resolve("astro/package.json"));
   const { AstroTelemetry } = (await import(
-    pathToFileURL(resolve.resolve("@astrojs/telemetry")).href
+    NodeURL.pathToFileURL(resolve.resolve("@astrojs/telemetry")).href
   )) as {
     AstroTelemetry: new (options: { astroVersion: string; viteVersion: string }) => {
       env: Record<string, string>;

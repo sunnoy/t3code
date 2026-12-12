@@ -1287,22 +1287,22 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
       )
     : Effect.succeed(false);
   const fetched = yield* downloadOnDevice;
-  const artifact = fetched
-    ? { source: "remote" as const }
-    : yield* Effect.gen(function* () {
-        const local = yield* resolveArtifact(home, platform, deviceAbi, current);
-        // A build just shared the client, so the device can fetch it now too.
-        if (local.source === "build" && (yield* downloadOnDevice)) return local;
-        yield* Console.error(`Installing into agent-device session ${session}...`);
-        yield* command(
-          node,
-          [agentDevice, "install", bundleId, local.file, ...target],
-          true,
-          workspace,
-          agentDeviceEnvironment,
-        );
-        return local;
-      });
+  let artifactSource: "remote" | "local" | "build" = "remote";
+  if (!fetched) {
+    const local = yield* resolveArtifact(home, platform, deviceAbi, current);
+    artifactSource = local.source;
+    // A build just shared the client, so the device can fetch it now too.
+    if (local.source !== "build" || !(yield* downloadOnDevice)) {
+      yield* Console.error(`Installing into agent-device session ${session}...`);
+      yield* command(
+        node,
+        [agentDevice, "install", bundleId, local.file, ...target],
+        true,
+        workspace,
+        agentDeviceEnvironment,
+      );
+    }
+  }
   if (metro) {
     const url = encodeURIComponent(metro);
     // Nitro's dev launcher reads its server from a launch argument, not a link.
@@ -1328,12 +1328,12 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
   }
   const seconds = Math.round(((yield* Clock.currentTimeMillis) - started) / 1000);
   yield* Console.error(
-    `Installed into session ${session} in ${seconds}s (${artifact.source}).${metro ? "" : " Open it with Metro: --metro http://<this-machine>:8081."}`,
+    `Installed into session ${session} in ${seconds}s (${artifactSource}).${metro ? "" : " Open it with Metro: --metro http://<this-machine>:8081."}`,
   );
   yield* Console.log(
     yield* encodeOutput({
       status: "installed",
-      source: artifact.source,
+      source: artifactSource,
       fingerprint: current,
       session,
       seconds,

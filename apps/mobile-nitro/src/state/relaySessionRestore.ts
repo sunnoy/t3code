@@ -1,5 +1,6 @@
 import { type ConnectionCatalogEntry, hasRelayRoute } from "@t3tools/client-runtime/connection";
 import { setManagedRelaySession } from "@t3tools/client-runtime/relay";
+import { T3_CONNECT_ENABLED } from "@t3tools/shared/relayAuth";
 
 import { t3Platform } from "../platform/native.ts";
 import { markPerf } from "../platform/startupTrace.ts";
@@ -29,7 +30,7 @@ function cancelHandoff(): void {
  */
 export function restoreRelaySession(entries: Iterable<ConnectionCatalogEntry>): void {
   // Launch only: once Clerk has named the account, its own reader is the one to keep.
-  if (restored || clerkLoaded) return;
+  if (!T3_CONNECT_ENABLED || restored || clerkLoaded) return;
   // Only an environment reached through T3 Connect pays for the Keychain read.
   let usesRelay = false;
   for (const entry of entries) usesRelay ||= entry.enabled && hasRelayRoute(entry);

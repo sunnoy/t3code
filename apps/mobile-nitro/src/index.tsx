@@ -1,5 +1,6 @@
 // Must stay first: installs the globals the shared runtime expects.
 import "./platform/globals.ts";
+import { T3_CONNECT_ENABLED } from "@t3tools/shared/relayAuth";
 import {
   Component,
   type ComponentType,
@@ -73,7 +74,7 @@ const appLoad = Promise.all([
     ]): Promise<AppLoad> => {
       const prewarmStops: Array<() => void> = [];
       const prewarmedShells = new Set<string>();
-      let cloudStarted = false;
+      let cloudStarted = !T3_CONNECT_ENABLED;
       let cloudFallbackTimer: ReturnType<typeof setTimeout> | undefined;
       let stopLiveListener: (() => void) | undefined;
 
