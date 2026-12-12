@@ -40,6 +40,7 @@ const PROBE_TIMEOUT_MS = 30_000;
 const UPDATE_MESSAGE = `Update Antigravity to ${ANTIGRAVITY_USAGE_MIN_VERSION} or newer to see limits.`;
 const SIGN_IN_MESSAGE = "Sign in with Google to see Antigravity limits.";
 const FAILED_MESSAGE = "Could not read Antigravity limits. Refresh provider status to retry.";
+const signInRequired = /please sign in|\binvalid_grant\b/i;
 
 const UsageBucket = Schema.Struct({
   id: Schema.String,
@@ -255,7 +256,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       lastRead = undefined;
       return yield* Effect.fail("credentialChanged" as const);
     }
-    if (/please sign in/i.test(stderr.text) || /please sign in/i.test(stdout.text)) {
+    if (signInRequired.test(stderr.text) || signInRequired.test(stdout.text)) {
       lastRead = undefined;
       return makeUnavailableUsageLimits({
         checkedAt,
