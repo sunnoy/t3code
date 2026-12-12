@@ -1,4 +1,5 @@
-import { createClerkClient, verifyToken } from "@clerk/backend";
+import { verifyToken } from "@clerk/backend";
+import { createRelayClerkClient } from "./clerkClient.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -42,11 +43,7 @@ export class IdentityProvider extends Context.Service<
 const makeClerk = Effect.gen(function* () {
   const config = yield* RelayConfiguration.RelayConfiguration;
   const makeClient = () =>
-    createClerkClient({
-      telemetry: { disabled: true },
-      secretKey: Redacted.value(config.clerkSecretKey),
-      publishableKey: config.clerkPublishableKey,
-    });
+    createRelayClerkClient(config);
 
   return IdentityProvider.of({
     verifySessionToken: Effect.fn("IdentityProvider.verifySessionToken")(function* (token) {

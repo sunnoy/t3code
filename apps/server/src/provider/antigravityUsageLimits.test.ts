@@ -331,6 +331,11 @@ describe("Antigravity usage limits", () => {
         expected: { reason: "unsupported", message: expect.stringContaining("Sign in") },
       },
       {
+        name: "an expired login reported by the JSON command",
+        script: `echo '{"status":"ERROR","response":"Please sign in to view account usage."}'`,
+        expected: { reason: "unsupported", message: expect.stringContaining("Sign in") },
+      },
+      {
         name: "a failed read",
         script: "echo 'Error: network unreachable' >&2; exit 1",
         expected: { reason: "probeFailed" },

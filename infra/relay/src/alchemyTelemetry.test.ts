@@ -10,6 +10,8 @@ import * as Path from "effect/Path";
 import { FetchHttpClient } from "effect/http";
 import { vi } from "vite-plus/test";
 
+import { RELAY_WORKER_OBSERVABILITY } from "./deploymentConfig.ts";
+
 it.effect("keeps Alchemy CLI and Worker exporters off with telemetry configuration", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -45,5 +47,19 @@ it.effect("keeps Alchemy CLI and Worker exporters off with telemetry configurati
     } finally {
       vi.unstubAllEnvs();
     }
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("does not wire the database metrics sampler into the worker or deploy job", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const worker = yield* fs.readFileString(path.join(import.meta.dirname, "worker.ts"));
+    const deploy = yield* fs.readFileString(
+      path.join(import.meta.dirname, "../../../.github/workflows/deploy-relay.yml"),
+    );
+    expect(RELAY_WORKER_OBSERVABILITY.enabled).toBe(false);
+    expect(worker).not.toMatch(/DatabaseHealth|databaseHealth|analyticsToken|PLANETSCALE_METRICS/);
+    expect(deploy).not.toContain("PLANETSCALE_METRICS");
   }).pipe(Effect.provide(NodeServices.layer)),
 );
