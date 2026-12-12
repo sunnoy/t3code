@@ -7,6 +7,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- Exercise upstream origin checks independently of the fork build flag.
 vi.mock(import("@t3tools/shared/relayAuth"), async (importOriginal) => ({
   ...(await importOriginal()),
   T3_CONNECT_ENABLED: true,

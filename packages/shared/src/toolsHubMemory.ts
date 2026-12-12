@@ -2,10 +2,10 @@
  * Unified Memory / Rules configuration and per-instance resolution for Tools Hub.
  * Separated from `toolsHub.ts` to keep each module well below the 500-line ceiling.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Synchronous memory lookup runs inside non-Effect launch builders.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Synchronous memory lookup runs inside non-Effect launch builders.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Synchronous memory lookup runs inside non-Effect launch builders.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Synchronous memory lookup runs inside non-Effect launch builders.
 import * as NodePath from "node:path";
 
 export interface ToolsHubMemoryInstanceOverride {
