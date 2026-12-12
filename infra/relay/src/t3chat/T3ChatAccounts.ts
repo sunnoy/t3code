@@ -1,4 +1,3 @@
-import { createClerkClient } from "@clerk/backend";
 import { hmac } from "@noble/hashes/hmac";
 import { sha256 } from "@noble/hashes/sha2";
 import * as Context from "effect/Context";
@@ -13,6 +12,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { RelayT3ChatLink } from "@t3tools/contracts/relay";
 
+import { createRelayClerkClient } from "../auth/clerkClient.ts";
 import * as RelayConfiguration from "../Config.ts";
 
 const LINK_TOKEN_TTL_SECONDS = 10 * 60;
@@ -118,11 +118,7 @@ export const make = Effect.gen(function* () {
   ) {
     return yield* Effect.tryPromise({
       try: async () => {
-        const user = await createClerkClient({
-          telemetry: { disabled: true },
-          secretKey: Redacted.value(config.clerkSecretKey),
-          publishableKey: config.clerkPublishableKey,
-        }).users.getUser(userId);
+        const user = await createRelayClerkClient(config).users.getUser(userId);
         const email = user.primaryEmailAddress?.emailAddress;
         if (!email) throw new Error("Clerk user has no primary email address.");
         return email;

@@ -1,4 +1,4 @@
-import { createClerkClient, verifyToken } from "@clerk/backend";
+import { verifyToken } from "@clerk/backend";
 import { sql as drizzleSql } from "drizzle-orm";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Context from "effect/Context";
@@ -23,6 +23,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
 
+import { createRelayClerkClient } from "../auth/clerkClient.ts";
 import {
   RelayApi,
   RelayAgentActivityPublishProofExpiredError,
@@ -1964,11 +1965,7 @@ function verifyClerkOAuthBearerToken(
 ) {
   return Effect.tryPromise({
     try: async () => {
-      const client = createClerkClient({
-        telemetry: { disabled: true },
-        secretKey: Redacted.value(config.clerkSecretKey),
-        publishableKey: config.clerkPublishableKey,
-      });
+      const client = createRelayClerkClient(config);
       const state = await client.authenticateRequest(
         new Request(config.relayIssuer, {
           headers: { authorization: `Bearer ${token}` },

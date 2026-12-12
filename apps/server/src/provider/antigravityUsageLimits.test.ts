@@ -130,18 +130,18 @@ describe("Antigravity usage limits", () => {
       }).pipe(Effect.scoped),
     );
 
-    it.effect("reads the CLI's own sign-in from the user's home without a profile token", () =>
+    it.effect("does not launch the CLI without this instance's sign-in", () =>
       Effect.gen(function* () {
         if (yield* HostProcess.isWindows) return;
         const limits = yield* probeWith({
           signedIn: false,
-          script: [
-            `[ "$HOME" = ${USER_HOME} ] || { echo 'Error: Please sign in to view account usage.' >&2; exit 1; }`,
-            `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,
-          ].join("\n"),
+          script: `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,
         });
-        expect(limits.unavailable).toBeUndefined();
-        expect(limits.windows).toHaveLength(3);
+        expect(limits.unavailable).toMatchObject({
+          reason: "unsupported",
+          message: expect.stringContaining("Sign in"),
+        });
+        expect(limits.windows).toEqual([]);
       }).pipe(Effect.scoped),
     );
 
@@ -206,6 +206,11 @@ describe("Antigravity usage limits", () => {
       {
         name: "a signed-out CLI",
         script: "echo 'Error: Please sign in to view account usage.' >&2; exit 1",
+        expected: { reason: "unsupported", message: expect.stringContaining("Sign in") },
+      },
+      {
+        name: "an expired login reported by the JSON command",
+        script: `echo '{"status":"ERROR","response":"Please sign in to view account usage."}'`,
         expected: { reason: "unsupported", message: expect.stringContaining("Sign in") },
       },
       {

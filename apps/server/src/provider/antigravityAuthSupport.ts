@@ -276,18 +276,20 @@ export const resolveAntigravityCaBundle = Effect.fn("resolveAntigravityCaBundle"
 });
 
 /**
- * `agy usage` ignores GEMINI_HOME and reads its sign-in under `$HOME/.gemini`, so `home` points it
- * at a private copy of the instance's token. Without `home` the CLI reads the sign-in it stores
- * itself: macOS finds the Keychain through the real HOME.
+ * `agy usage` ignores GEMINI_HOME and reads its sign-in under `$HOME/.gemini`, so use the
+ * instance's usage home and force file storage to keep it out of the shared OS keyring.
  */
 export function antigravityUsageEnvironment(
   baseEnv: NodeJS.ProcessEnv,
-  home: string | undefined,
+  home: string,
   caBundlePath: string | undefined,
 ) {
   const environment: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(baseEnv)) {
-    if (!removedEnvironmentKeys.has(key.toUpperCase())) environment[key] = value;
+    const name = key.toUpperCase();
+    if (name !== "HOME" && name !== "USERPROFILE" && !removedEnvironmentKeys.has(name)) {
+      environment[key] = value;
+    }
   }
   return {
     ...environment,
@@ -296,9 +298,8 @@ export function antigravityUsageEnvironment(
     baseEnv.SSL_CERT_DIR === undefined
       ? { SSL_CERT_FILE: caBundlePath }
       : {}),
-    ...(home === undefined ? {} : { HOME: home, USERPROFILE: home }),
-    // The session's storage hint, so the read uses the same store: a token file where the CLI
-    // honors the hint, else the keyring entry every profile shares.
+    HOME: home,
+    USERPROFILE: home,
     SSH_CONNECTION: baseEnv.SSH_CONNECTION || "127.0.0.1 0 127.0.0.1 0",
     AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
     AGY_ACP_FORCE_FILE_STORAGE: "1",
