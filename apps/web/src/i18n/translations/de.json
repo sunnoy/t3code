@@ -3096,6 +3096,7 @@
   "1225c4b6cfbd1c9c": "Letzte Ausführung wird geladen…",
   "122c3e355699e69d": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieser Umgebung und kann dort widerrufen werden.",
   "122d06b433fc7581": "Die Datei konnte nicht geladen werden. Sie wurde möglicherweise verschoben oder gelöscht.",
+  "123051a00e03b44e": "Tabs rechts schließen",
   "123b603bb41f3798": "Verknüpfen fehlgeschlagen",
   "123cfce37039602e": "Checkout nicht verfügbar",
   "123d5a1dc0423a93": [
@@ -5945,6 +5946,7 @@
   ],
   "25d6c1f546c3d157": "Dokumentvorlage",
   "25e426ab34432e18": "Snapshots aktivieren",
+  "25e4bf405d8a741b": "In Tableiste öffnen",
   "25e962f28e8be4fb": [
     "Letzte Ausführung ",
     [
@@ -7546,6 +7548,7 @@
   "300f34b1fe2a3b6a": "Unterbrochene Threads nach einem Update, Absturz oder Neustart des Rechners in den ausgewählten Umgebungen automatisch fortsetzen.",
   "3012aa4f77a3c1cb": "Umgebung hinzugefügt",
   "3016661cafa0b0f7": "Fertig",
+  "3016c4ae5a0aa31d": "Sitzungstabs",
   "301755cead3ee48c": "Separates Fenster schließen",
   "301b6a247f93d3b3": "Autoren durchsuchen",
   "3024842038c65a19": [
@@ -7785,6 +7788,7 @@
     ],
     ": lesen und handeln"
   ],
+  "318401b31cb15ef0": "Noch keine Nachrichten.",
   "3185100fcff5e9b5": "Committen ist derzeit nicht verfügbar.",
   "318dd11ac35246e4": "Nebenchat öffnen",
   "318e47cb88f2b022": "Clients auf diesem Rechner",
@@ -7807,6 +7811,7 @@
   "31b2ff2fd55d999b": "Auswählen",
   "31b3ce6a65cc2e18": "Unerwartete Antwort des Sprachstreams.",
   "31b60d3150b19482": "Diese Frage kann keine Anhänge annehmen.",
+  "31b7ce3d72077f70": "Vorschau wird geladen",
   "31bd498e7f9f1e6a": "Verwalten",
   "31c5a7eb89641aba": "Ab hier bearbeiten",
   "31ca09a5a167e0ab": "typografie erweitert prompt code terminal schriftart größe einzeln",
@@ -9334,6 +9339,7 @@
     ],
     " angespart"
   ],
+  "3ad4dbf795200f70": "Alle Tabs schließen",
   "3ae42022232d13ad": [
     [
       "term",
@@ -9897,6 +9903,12 @@
   "3dfea5720723bed0": "Thread konnte nicht fortgesetzt werden.",
   "3e02b74615e20d82": "Manuelle Einrichtung",
   "3e04fb123bbf31b4": "Der Entwurfsanhang konnte nicht lokal gespeichert werden und geht beim Navigieren möglicherweise verloren.",
+  "3e10062deffdf3e5": [
+    "Anhänge: ",
+    [
+      "count"
+    ]
+  ],
   "3e12875cfcd4c782": [
     "Nach ",
     [
@@ -15214,6 +15226,7 @@
     ],
     " fertig"
   ],
+  "5cd8bf7293ce509b": "Andere Tabs schließen",
   "5ce2bc280d4ade08": [
     "Stack #",
     {
@@ -16055,6 +16068,7 @@
   ],
   "62fa1bcd43970758": "Hochgeladener Anhang ist abgelaufen. Entferne ihn und hänge ihn erneut an.",
   "63017a5a1c6eb4e8": "Offline",
+  "630f09fd746b4f13": "Nach links scrollen",
   "6312d1646e5e3217": "Übersprungen",
   "6319cbefc79efd83": "Open VSX hat eine unerwartet große Detailantwort zurückgegeben.",
   "631ca7968ee42f73": "Wenn die Anmeldung nicht zu T3 Code zurückkehrt, füge die URL der letzten localhost-Seite ein.",
@@ -19215,6 +19229,13 @@
   "74452d03a978e159": "Die Labels konnten nicht gelesen werden",
   "744985ab3a0d1e4e": "Abbrechen",
   "744a9a7c84032115": "Eingereihte Ausführung abbrechen",
+  "744c88cc7dbc27c1": [
+    "Dateien: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745025392ac984d3": [
     {
       "i": 1,
@@ -19223,6 +19244,13 @@
     " ist auf dem Server gesetzt und überschreibt daher das hier gewählte Konto, bis es entfernt wird."
   ],
   "7451ec36a3e4cc08": "Entwurf geändert",
+  "7456b97c38b60e30": [
+    "Runden: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745975a3581da25c": "Transkripte bereinigen",
   "745e5f986ecdbf3d": "Verbindung wurde zurückgesetzt",
   "74676ac4a7cd9524": "Branch-Präfix",
@@ -25884,6 +25912,7 @@
   "9d8419ae066f8832": "Neu anordnen",
   "9d853fd8bf0cc584": "Rechter Bereich: Umschalten",
   "9d870d19f23c6721": "Nur integrierte Designs zeigen Artwork, daher zeigt dieses Design das Versions-Badge.",
+  "9d8be29c32ccaa70": "Nach rechts scrollen",
   "9d8cb9dccddedf93": [
     "Quellcode für ",
     [
@@ -38662,6 +38691,7 @@
   "e84e6c201ab89df1": "Auf übernommenen Wert zurücksetzen",
   "e855a298a345f695": "Warte darauf, dass der Server Installations- und Authentifizierungsdetails meldet.",
   "e860119a20aefc33": "Eigene Modellpreise",
+  "e861c55da0506833": "Tab an den Anfang verschieben",
   "e86e515f1ecc08b7": "Diese Umgebungssitzung wurde widerrufen. Kopple dieses Gerät erneut, um den Zugriff wiederherzustellen.",
   "e87047c865c6386e": "Erlaubt begrenzte Hintergrundprüfungen, solange ein abonnierter Client verbunden ist.",
   "e89641b1ab544173": "Dieses Tabellenblatt konnte nicht geöffnet werden.",
@@ -42030,6 +42060,7 @@
     ]
   ],
   "fde32582280275c3": "Worktree-Layout",
+  "fde4e843d123ffe2": "Tab schließen",
   "fde6363e9a175991": "Das Laden des Lizenzmanifests hat zu lange gedauert.",
   "fdebafe2d78433fd": "Prüfe das Expo-Konto, bevor du ein Projekt auswählst.",
   "fded5ecafb4a8e2c": [

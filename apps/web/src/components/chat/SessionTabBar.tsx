@@ -1,0 +1,247 @@
+import { useAtomValue } from "@effect/atom-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import { useGT } from "gt-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type WheelEvent as ReactWheelEvent,
+} from "react";
+
+import { observeResize } from "~/lib/observeResize";
+import { useSessionTabsStore } from "~/sessionTabsStore";
+import { useHiddenThreadKeys } from "~/state/entities";
+import { buildThreadRouteParams } from "~/threadRoutes";
+import { sidebarProviderEntriesAtom } from "../Sidebar";
+import type { SidebarProviderEntry } from "../sidebar/SidebarThreadRow";
+import { Button } from "../ui/button";
+import { TooltipScrollDismissArea } from "../ui/tooltip";
+import { cn } from "~/lib/utils";
+import { SessionTabItem } from "./SessionTabItem";
+
+interface SessionTabBarProps {
+  readonly activeThreadRef: ScopedThreadRef | null;
+}
+
+const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: SessionTabBarProps) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const savedTabs = useSessionTabsStore((state) => state.tabs);
+  const hiddenKeys = useHiddenThreadKeys();
+  // Visibility is a filter, not a request to forget the saved tab.
+  const tabs =
+    hiddenKeys.size === 0
+      ? savedTabs
+      : savedTabs.filter(({ threadRef }) => !hiddenKeys.has(threadKey(threadRef)));
+  const removeTab = useSessionTabsStore((state) => state.removeTab);
+  const reorderTab = useSessionTabsStore((state) => state.reorderTab);
+  const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const [drop, setDrop] = useState<{ key: string; edge: "before" | "after" } | null>(null);
+  const [left, setLeft] = useState(false);
+  const [right, setRight] = useState(false);
+
+  const activeKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
+
+  const activeTabKey = tabs.some(({ threadRef }) => scopedThreadKey(threadRef) === activeKey)
+    ? activeKey
+    : null;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- save the route actually displayed, including history navigation, without navigating other windows
+  useEffect(() => {
+    if (activeTabKey) useSessionTabsStore.getState().rememberActive(activeTabKey);
+  }, [activeTabKey]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep scroll affordances in sync with the actual viewport, including panel resizes
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      setLeft(el.scrollLeft > 1);
+      setRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+    };
+    const revealCurrent = () => {
+      el.querySelector('[aria-selected="true"]')?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+      update();
+    };
+    revealCurrent();
+    const stopObserving = observeResize(el, revealCurrent);
+    el.addEventListener("scroll", update);
+    return () => {
+      el.removeEventListener("scroll", update);
+      stopObserving();
+    };
+  }, [tabs, activeKey]);
+  const scroll = (direction: number) => {
+    const el = scrollRef.current;
+    if (el) el.scrollBy({ left: direction * el.clientWidth * 0.75 });
+  };
+
+  const handleSelect = (ref: ScopedThreadRef) => {
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(ref),
+    });
+  };
+
+  const handleClose = (ref: ScopedThreadRef, wasActive: boolean) => {
+    const currentTabs = tabs;
+    const targetKey = scopedThreadKey(ref);
+    const idx = currentTabs.findIndex((entry) => scopedThreadKey(entry.threadRef) === targetKey);
+    removeTab(ref);
+    if (!wasActive || idx < 0) return;
+    const remaining = currentTabs.filter((entry) => scopedThreadKey(entry.threadRef) !== targetKey);
+    const next = remaining[idx] ?? remaining[idx - 1];
+    if (next) {
+      void navigate({
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(next.threadRef),
+      });
+    }
+  };
+
+  const finishDrag = () => {
+    setDraggingKey(null);
+    setDrop(null);
+  };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keyboard shortcuts for switching session tabs
+  useEffect(() => {
+    if (tabs.length < 2) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const isCtrlPage =
+        event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        (event.key === "PageUp" || event.key === "PageDown");
+      const isAltArrow =
+        event.altKey &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.shiftKey &&
+        !isEditableTarget(event.target) &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight");
+      if (!isCtrlPage && !isAltArrow) return;
+
+      const delta = event.key === "PageDown" || event.key === "ArrowRight" ? 1 : -1;
+      const currentIndex = activeKey
+        ? tabs.findIndex((entry) => scopedThreadKey(entry.threadRef) === activeKey)
+        : -1;
+      const nextIndex = currentIndex < 0 ? 0 : (currentIndex + delta + tabs.length) % tabs.length;
+      const nextTab = tabs[nextIndex];
+      if (!nextTab) return;
+      event.preventDefault();
+      handleSelect(nextTab.threadRef);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [tabs, activeKey, handleSelect]);
+
+  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (!el || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    if (el.scrollWidth <= el.clientWidth) return;
+    el.scrollLeft += event.deltaY;
+  };
+
+  if (tabs.length === 0) return null;
+
+  return (
+    <div
+      data-session-tab-bar=""
+      className="relative flex h-8 shrink-0 items-center border-b border-border/60 bg-background px-5 [-webkit-app-region:no-drag]"
+    >
+      {left ? (
+        <div className="absolute left-0">
+          <Button
+            size="icon-micro"
+            variant="ghost-muted"
+            aria-label={gt`Scroll left`}
+            onClick={() => scroll(-1)}
+          >
+            <ChevronLeftIcon className="size-3.5" />
+          </Button>
+        </div>
+      ) : null}
+      <TooltipScrollDismissArea className="h-full min-w-0 flex-1">
+        <div
+          ref={scrollRef}
+          role="tablist"
+          aria-label={gt`Session tab bar`}
+          onWheel={handleWheel}
+          className={cn(
+            "flex h-full items-center gap-0.5 overflow-x-auto overflow-y-hidden overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            "[&>[aria-selected=false]:not(:hover)+[aria-selected=false]:not(:hover)]:before:block",
+            left && "mask-l-from-98%",
+            right && "mask-r-from-98%",
+          )}
+        >
+          {tabs.map((entry, index) => {
+            const tabKey = scopedThreadKey(entry.threadRef);
+            return (
+              <SessionTabItem
+                key={tabKey}
+                threadRef={entry.threadRef}
+                tabKey={tabKey}
+                isActive={tabKey === activeKey}
+                preview={entry.preview === true}
+                index={index}
+                total={tabs.length}
+                dragging={draggingKey === tabKey}
+                dropEdge={drop?.key === tabKey ? drop.edge : null}
+                providerEntryByInstanceId={
+                  providerEntriesByEnvironment.get(entry.threadRef.environmentId) ??
+                  EMPTY_PROVIDER_ENTRIES
+                }
+                onSelect={handleSelect}
+                onClose={handleClose}
+                onAutoPrune={removeTab}
+                onDragStartKey={setDraggingKey}
+                onDragOverKey={(key, edge) => {
+                  if (!draggingKey || key === draggingKey || !key || !edge) setDrop(null);
+                  else if (drop?.key !== key || drop.edge !== edge) setDrop({ key, edge });
+                }}
+                onDropKey={(targetKey, edge) => {
+                  if (draggingKey) reorderTab(draggingKey, targetKey, edge);
+                  finishDrag();
+                }}
+                onDragEnd={finishDrag}
+              />
+            );
+          })}
+        </div>
+      </TooltipScrollDismissArea>
+      {right ? (
+        <div className="absolute right-0">
+          <Button
+            size="icon-micro"
+            variant="ghost-muted"
+            aria-label={gt`Scroll right`}
+            onClick={() => scroll(1)}
+          >
+            <ChevronRightIcon className="size-3.5" />
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+});

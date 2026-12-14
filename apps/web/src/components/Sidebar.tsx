@@ -208,6 +208,12 @@ import {
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { popOutThread } from "../threadPopoutActions";
 import {
+  isSessionTabAutoPruned,
+  isThreadInSessionTabs,
+  toggleThreadInSessionTabs,
+  useSessionTabsStore,
+} from "../sessionTabsStore";
+import {
   applySidebarThreadDrop,
   groupSidebarThreadsByProject,
   sidebarFolderExpansionKeys,
@@ -1707,7 +1713,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return mapping;
   })();
 
-  const navigateToThread = (threadRef: ScopedThreadRef, state?: HistoryState) => {
+  const navigateToThread = (
+    threadRef: ScopedThreadRef,
+    state?: HistoryState,
+    options?: { readonly openInSessionTab?: boolean },
+  ) => {
+    if (options?.openInSessionTab !== false) {
+      const shell = readThreadShell(threadRef);
+      if (!shell || !isSessionTabAutoPruned(shell)) {
+        useSessionTabsStore.getState().previewTab(threadRef);
+      }
+    }
     if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
       clearSelection();
     }
@@ -1954,7 +1970,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           !effectiveSnoozed(thread, { now })
         );
       });
-      if (nextRef) navigateToThread(nextRef);
+      if (nextRef) navigateToThread(nextRef, undefined, { openInSessionTab: false });
       else if (shell) {
         void handleNewThread(
           readNewThreadProjectRef(scopeProjectRef(shell.environmentId, shell.projectId)),
@@ -3456,6 +3472,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 // With Labs off, an open window still offers its way back.
                 canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
                 isPoppedOut: wasPoppedOut,
+                isInSessionTabs: isThreadInSessionTabs(threadRef),
                 ...(threadKey === routeThreadKey
                   ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
                   : {}),
@@ -3505,6 +3522,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);
             else popOutThread(threadRef, messages);
+            return;
+          case "toggle-session-tab":
+            toggleThreadInSessionTabs(threadRef);
             return;
           case "settle":
             attemptSettle(threadRef);

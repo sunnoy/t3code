@@ -3075,6 +3075,7 @@
   "1225c4b6cfbd1c9c": "Loading last run…",
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
   "122d06b433fc7581": "The file could not be loaded. It may have been moved or deleted.",
+  "123051a00e03b44e": "Close tabs to the right",
   "123b603bb41f3798": "Could not link",
   "123cfce37039602e": "Unavailable checkout",
   "123d5a1dc0423a93": [
@@ -5905,6 +5906,7 @@
   ],
   "25d6c1f546c3d157": "Document template",
   "25e426ab34432e18": "Enable snapshots",
+  "25e4bf405d8a741b": "Open in tab bar",
   "25e962f28e8be4fb": [
     "Last run ",
     [
@@ -7519,6 +7521,7 @@
   "300f34b1fe2a3b6a": "Automatically resume interrupted threads after an update, crash, or machine restart on the selected environments.",
   "3012aa4f77a3c1cb": "Environment added",
   "3016661cafa0b0f7": "Done",
+  "3016c4ae5a0aa31d": "Session tab bar",
   "301755cead3ee48c": "Close separate window",
   "301b6a247f93d3b3": "Search authors",
   "3024842038c65a19": [
@@ -7760,6 +7763,7 @@
     ],
     " read and act"
   ],
+  "318401b31cb15ef0": "No conversation messages yet.",
   "3185100fcff5e9b5": "Commit is currently unavailable.",
   "318dd11ac35246e4": "Open side chat",
   "318e47cb88f2b022": "Clients on this machine",
@@ -7781,6 +7785,7 @@
   "31b2ff2fd55d999b": "Select",
   "31b3ce6a65cc2e18": "Unexpected speech stream response.",
   "31b60d3150b19482": "This question cannot accept attachments.",
+  "31b7ce3d72077f70": "Loading thread preview",
   "31bd498e7f9f1e6a": "Manage",
   "31c5a7eb89641aba": "Edit from here",
   "31ca09a5a167e0ab": "typography advanced prompt code terminal font family size individually",
@@ -9312,6 +9317,7 @@
     ],
     " banked"
   ],
+  "3ad4dbf795200f70": "Clear all tabs",
   "3ae42022232d13ad": [
     "Clipboard API is unavailable while copying ",
     [
@@ -9892,6 +9898,12 @@
   "3dfea5720723bed0": "Could not resume thread.",
   "3e02b74615e20d82": "Manual setup",
   "3e04fb123bbf31b4": "Draft attachment could not be saved locally and may be lost on navigation.",
+  "3e10062deffdf3e5": [
+    [
+      "count"
+    ],
+    " attachment(s)"
+  ],
   "3e12875cfcd4c782": [
     "Push to ",
     [
@@ -15240,6 +15252,7 @@
     ],
     " done"
   ],
+  "5cd8bf7293ce509b": "Close other tabs",
   "5ce2bc280d4ade08": [
     "Stack #",
     {
@@ -16081,6 +16094,7 @@
   ],
   "62fa1bcd43970758": "Uploaded attachment expired. Remove it and attach it again.",
   "63017a5a1c6eb4e8": "Offline",
+  "630f09fd746b4f13": "Scroll left",
   "6312d1646e5e3217": "Skipped",
   "6319cbefc79efd83": "Open VSX returned an unexpectedly large detail response.",
   "631ca7968ee42f73": "If sign-in doesn't return to T3 Code, paste the URL from the final localhost page.",
@@ -19222,6 +19236,13 @@
   "74452d03a978e159": "The labels could not be read",
   "744985ab3a0d1e4e": "Cancel",
   "744a9a7c84032115": "Cancel a queued run",
+  "744c88cc7dbc27c1": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " files"
+  ],
   "745025392ac984d3": [
     {
       "i": 1,
@@ -19230,6 +19251,13 @@
     " is set on the server, so it overrides the account chosen here until it is unset."
   ],
   "7451ec36a3e4cc08": "Draft changed",
+  "7456b97c38b60e30": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " turns"
+  ],
   "745975a3581da25c": "Clean up transcripts",
   "745e5f986ecdbf3d": "Connection was reset",
   "74676ac4a7cd9524": "Branch prefix",
@@ -25914,6 +25942,7 @@
   "9d8419ae066f8832": "Reorder",
   "9d853fd8bf0cc584": "Right Panel: Toggle",
   "9d870d19f23c6721": "Only built-in themes show artwork, so this theme shows the version pill.",
+  "9d8be29c32ccaa70": "Scroll right",
   "9d8cb9dccddedf93": [
     "Open source for ",
     [
@@ -38700,6 +38729,7 @@
   "e84e6c201ab89df1": "Reset to inherited value",
   "e855a298a345f695": "Waiting for the server to report installation and authentication details.",
   "e860119a20aefc33": "Custom model prices",
+  "e861c55da0506833": "Move tab to start",
   "e86e515f1ecc08b7": "This environment session was revoked. Pair this device again to restore access.",
   "e87047c865c6386e": "Allows scoped background probes while any subscribed client remains connected.",
   "e89641b1ab544173": "This sheet could not be opened.",
@@ -42099,6 +42129,7 @@
     ]
   ],
   "fde32582280275c3": "Worktree layout",
+  "fde4e843d123ffe2": "Close tab",
   "fde6363e9a175991": "The license manifest took too long to load.",
   "fdebafe2d78433fd": "Check the Expo account before choosing a project.",
   "fded5ecafb4a8e2c": [

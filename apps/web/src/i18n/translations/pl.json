@@ -3504,6 +3504,7 @@
   "1225c4b6cfbd1c9c": "Ładowanie ostatniego uruchomienia…",
   "122c3e355699e69d": "Agenci tutaj będą wtedy mogli uruchamiać wątki tam, wysyłać wiadomości i czekać na nie. Pojawi się w sekcji Autoryzowani klienci w Udostępnianiu i dostępie tamtego środowiska, gdzie można to unieważnić.",
   "122d06b433fc7581": "Nie udało się wczytać pliku. Mógł zostać przeniesiony lub usunięty.",
+  "123051a00e03b44e": "Zamknij karty po prawej",
   "123b603bb41f3798": "Nie udało się powiązać",
   "123cfce37039602e": "Niedostępny checkout",
   "123d5a1dc0423a93": [
@@ -6827,6 +6828,7 @@
   ],
   "25d6c1f546c3d157": "Szablon dokumentu",
   "25e426ab34432e18": "Włącz snapshoty",
+  "25e4bf405d8a741b": "Otwórz na pasku kart",
   "25e962f28e8be4fb": [
     "Ostatnie uruchomienie ",
     [
@@ -8676,6 +8678,7 @@
   "300f34b1fe2a3b6a": "Automatycznie wznawiaj przerwane wątki po aktualizacji, awarii lub restarcie komputera na wybranych środowiskach.",
   "3012aa4f77a3c1cb": "Środowisko dodane",
   "3016661cafa0b0f7": "Gotowe",
+  "3016c4ae5a0aa31d": "Pasek kart sesji",
   "301755cead3ee48c": "Zamknij osobne okno",
   "301b6a247f93d3b3": "Szukaj autorów",
   "3024842038c65a19": [
@@ -8955,6 +8958,7 @@
     ],
     ": odczyt i działanie"
   ],
+  "318401b31cb15ef0": "Brak wiadomości.",
   "3185100fcff5e9b5": "Commit jest obecnie niedostępny.",
   "318dd11ac35246e4": "Otwórz czat boczny",
   "318e47cb88f2b022": "Klienci na tym komputerze",
@@ -8976,6 +8980,7 @@
   "31b2ff2fd55d999b": "Wybierz",
   "31b3ce6a65cc2e18": "Nieoczekiwana odpowiedź strumienia mowy.",
   "31b60d3150b19482": "To pytanie nie może przyjmować załączników.",
+  "31b7ce3d72077f70": "Wczytywanie podglądu",
   "31bd498e7f9f1e6a": "Zarządzaj",
   "31c5a7eb89641aba": "Edytuj od tego miejsca",
   "31ca09a5a167e0ab": "typografia zaawansowane prompt kod terminal czcionka rodzina rozmiar indywidualnie",
@@ -10790,6 +10795,7 @@
     ],
     " zgromadzone"
   ],
+  "3ad4dbf795200f70": "Zamknij wszystkie karty",
   "3ae42022232d13ad": [
     "Clipboard API jest niedostępne podczas kopiowania polecenia checkoutu ",
     [
@@ -11476,6 +11482,12 @@
   "3dfea5720723bed0": "Nie udało się wznowić wątku.",
   "3e02b74615e20d82": "Konfiguracja ręczna",
   "3e04fb123bbf31b4": "Nie udało się zapisać załącznika szkicu lokalnie; może zostać utracony przy nawigacji.",
+  "3e10062deffdf3e5": [
+    "Załączniki: ",
+    [
+      "count"
+    ]
+  ],
   "3e12875cfcd4c782": [
     "Push na ",
     [
@@ -17785,6 +17797,7 @@
     ],
     " gotowe"
   ],
+  "5cd8bf7293ce509b": "Zamknij pozostałe karty",
   "5ce2bc280d4ade08": [
     "Stos #",
     {
@@ -18737,6 +18750,7 @@
   ],
   "62fa1bcd43970758": "Przesłany załącznik wygasł. Usuń go i załącz ponownie.",
   "63017a5a1c6eb4e8": "Offline",
+  "630f09fd746b4f13": "Przewiń w lewo",
   "6312d1646e5e3217": "Pominięte",
   "6319cbefc79efd83": "Open VSX zwróciło nieoczekiwanie dużą odpowiedź ze szczegółami.",
   "631ca7968ee42f73": "Jeśli logowanie nie wraca do T3 Code, wklej adres URL z końcowej strony localhost.",
@@ -22549,6 +22563,13 @@
   "74452d03a978e159": "Nie udało się odczytać etykiet",
   "744985ab3a0d1e4e": "Anuluj",
   "744a9a7c84032115": "Anuluj uruchomienie w kolejce",
+  "744c88cc7dbc27c1": [
+    "Pliki: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745025392ac984d3": [
     {
       "i": 1,
@@ -22557,6 +22578,13 @@
     " jest ustawiona na serwerze, więc nadpisuje konto wybrane tutaj, dopóki nie zostanie usunięta."
   ],
   "7451ec36a3e4cc08": "Wersja robocza zmieniona",
+  "7456b97c38b60e30": [
+    "Tury: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745975a3581da25c": "Czyszczenie transkrypcji",
   "745e5f986ecdbf3d": "Połączenie zostało zresetowane",
   "74676ac4a7cd9524": "Prefiks gałęzi",
@@ -30440,6 +30468,7 @@
   "9d8419ae066f8832": "Zmień kolejność",
   "9d853fd8bf0cc584": "Prawy panel: Przełącz",
   "9d870d19f23c6721": "Tylko wbudowane motywy wyświetlają grafikę, więc ten motyw pokazuje plakietkę wersji.",
+  "9d8be29c32ccaa70": "Przewiń w prawo",
   "9d8cb9dccddedf93": [
     "Otwórz kod źródłowy ",
     [
@@ -45829,6 +45858,7 @@
   "e84e6c201ab89df1": "Zresetuj do wartości dziedziczonej",
   "e855a298a345f695": "Oczekiwanie, aż serwer zgłosi szczegóły instalacji i uwierzytelnienia.",
   "e860119a20aefc33": "Własne ceny modeli",
+  "e861c55da0506833": "Przenieś kartę na początek",
   "e86e515f1ecc08b7": "Ta sesja środowiska została odwołana. Sparuj to urządzenie ponownie, aby przywrócić dostęp.",
   "e87047c865c6386e": "Zezwala na zakresowe sondowania w tle, dopóki dowolny subskrybowany klient pozostaje połączony.",
   "e89641b1ab544173": "Nie udało się otworzyć tego arkusza.",
@@ -49910,6 +49940,7 @@
     ]
   ],
   "fde32582280275c3": "Układ worktree",
+  "fde4e843d123ffe2": "Zamknij kartę",
   "fde6363e9a175991": "Wczytywanie manifestu licencji trwało zbyt długo.",
   "fdebafe2d78433fd": "Sprawdź konto Expo przed wyborem projektu.",
   "fded5ecafb4a8e2c": [

@@ -3063,6 +3063,7 @@
   "1225c4b6cfbd1c9c": "Chargement de la dernière exécution…",
   "122c3e355699e69d": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cet environnement, où elle peut être révoquée.",
   "122d06b433fc7581": "Impossible de charger le fichier. Il a peut-être été déplacé ou supprimé.",
+  "123051a00e03b44e": "Fermer les onglets à droite",
   "123b603bb41f3798": "Association impossible",
   "123cfce37039602e": "Checkout indisponible",
   "123d5a1dc0423a93": [
@@ -5873,6 +5874,7 @@
   ],
   "25d6c1f546c3d157": "Modèle de document",
   "25e426ab34432e18": "Activer les captures",
+  "25e4bf405d8a741b": "Ouvrir dans la barre d’onglets",
   "25e962f28e8be4fb": [
     "Dernière exécution ",
     [
@@ -7474,6 +7476,7 @@
   "300f34b1fe2a3b6a": "Reprend automatiquement les fils interrompus après une mise à jour, un plantage ou un redémarrage de la machine dans les environnements sélectionnés.",
   "3012aa4f77a3c1cb": "Environnement ajouté",
   "3016661cafa0b0f7": "Terminé",
+  "3016c4ae5a0aa31d": "Onglets de session",
   "301755cead3ee48c": "Fermer la fenêtre séparée",
   "301b6a247f93d3b3": "Rechercher des auteurs",
   "3024842038c65a19": [
@@ -7711,6 +7714,7 @@
     ],
     " lire et agir"
   ],
+  "318401b31cb15ef0": "Aucun message pour le moment.",
   "3185100fcff5e9b5": "Le commit est actuellement indisponible.",
   "318dd11ac35246e4": "Ouvrir la discussion annexe",
   "318e47cb88f2b022": "Clients sur cette machine",
@@ -7732,6 +7736,7 @@
   "31b2ff2fd55d999b": "Sélectionner",
   "31b3ce6a65cc2e18": "Réponse inattendue du flux vocal.",
   "31b60d3150b19482": "Cette question n’accepte pas de pièces jointes.",
+  "31b7ce3d72077f70": "Chargement de l’aperçu",
   "31bd498e7f9f1e6a": "Gérer",
   "31c5a7eb89641aba": "Modifier à partir d’ici",
   "31ca09a5a167e0ab": "typographie avancé prompt code terminal famille de police taille individuellement",
@@ -9258,6 +9263,7 @@
     ],
     " en réserve"
   ],
+  "3ad4dbf795200f70": "Fermer tous les onglets",
   "3ae42022232d13ad": [
     "L’API Presse-papiers n’est pas disponible pour copier la commande d’extraction de la ",
     [
@@ -9832,6 +9838,12 @@
   "3dfea5720723bed0": "Impossible de reprendre le fil.",
   "3e02b74615e20d82": "Configuration manuelle",
   "3e04fb123bbf31b4": "La pièce jointe du brouillon n’a pas pu être enregistrée localement et risque d’être perdue en changeant de page.",
+  "3e10062deffdf3e5": [
+    "Pièces jointes : ",
+    [
+      "count"
+    ]
+  ],
   "3e12875cfcd4c782": [
     "Pousser sur ",
     [
@@ -15149,6 +15161,7 @@
     ],
     " terminé(s)"
   ],
+  "5cd8bf7293ce509b": "Fermer les autres onglets",
   "5ce2bc280d4ade08": [
     "Pile #",
     {
@@ -15980,6 +15993,7 @@
   ],
   "62fa1bcd43970758": "La pièce jointe envoyée a expiré. Retirez-la et joignez-la à nouveau.",
   "63017a5a1c6eb4e8": "Hors ligne",
+  "630f09fd746b4f13": "Défiler vers la gauche",
   "6312d1646e5e3217": "Ignorés",
   "6319cbefc79efd83": "Open VSX a renvoyé des détails anormalement volumineux.",
   "631ca7968ee42f73": "Si la connexion ne revient pas à T3 Code, collez l’URL de la dernière page localhost.",
@@ -19097,6 +19111,13 @@
   "74452d03a978e159": "Les libellés n’ont pas pu être lus",
   "744985ab3a0d1e4e": "Annuler",
   "744a9a7c84032115": "Annuler une exécution en file d’attente",
+  "744c88cc7dbc27c1": [
+    "Fichiers : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745025392ac984d3": [
     {
       "i": 1,
@@ -19105,6 +19126,13 @@
     " est défini sur le serveur et remplace donc le compte choisi ici jusqu’à ce qu’il soit retiré."
   ],
   "7451ec36a3e4cc08": "Brouillon modifié",
+  "7456b97c38b60e30": [
+    "Tours : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745975a3581da25c": "Nettoyer les transcriptions",
   "745e5f986ecdbf3d": "La connexion a été réinitialisée",
   "74676ac4a7cd9524": "Préfixe de branche",
@@ -25762,6 +25790,7 @@
   "9d8419ae066f8832": "Réordonner",
   "9d853fd8bf0cc584": "Panneau de droite : afficher/masquer",
   "9d870d19f23c6721": "Seuls les thèmes intégrés affichent une illustration ; ce thème affiche donc la pastille de version.",
+  "9d8be29c32ccaa70": "Défiler vers la droite",
   "9d8cb9dccddedf93": [
     "Ouvrir le code source de ",
     [
@@ -38451,6 +38480,7 @@
   "e84e6c201ab89df1": "Revenir à la valeur héritée",
   "e855a298a345f695": "En attente des détails d’installation et d’authentification du serveur.",
   "e860119a20aefc33": "Prix de modèles personnalisés",
+  "e861c55da0506833": "Déplacer l’onglet au début",
   "e86e515f1ecc08b7": "Cette session d’environnement a été révoquée. Appairez cet appareil à nouveau pour rétablir l’accès.",
   "e87047c865c6386e": "Autorise des sondages ciblés en arrière-plan tant qu’un client abonné reste connecté.",
   "e89641b1ab544173": "Cette feuille n’a pas pu être ouverte.",
@@ -41849,6 +41879,7 @@
     ]
   ],
   "fde32582280275c3": "Disposition des worktrees",
+  "fde4e843d123ffe2": "Fermer l’onglet",
   "fde6363e9a175991": "Le chargement du manifeste des licences a pris trop de temps.",
   "fdebafe2d78433fd": "Vérifiez le compte Expo avant de choisir un projet.",
   "fded5ecafb4a8e2c": [

@@ -3057,6 +3057,7 @@
   "1225c4b6cfbd1c9c": "Läser in senaste körningen…",
   "122c3e355699e69d": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i miljöns Delning och åtkomst, där den kan återkallas.",
   "122d06b433fc7581": "Filen kunde inte läsas in. Den kan ha flyttats eller tagits bort.",
+  "123051a00e03b44e": "Stäng flikar till höger",
   "123b603bb41f3798": "Kunde inte länka",
   "123cfce37039602e": "Utcheckningen är inte tillgänglig",
   "123d5a1dc0423a93": [
@@ -5878,6 +5879,7 @@
   ],
   "25d6c1f546c3d157": "Dokumentmall",
   "25e426ab34432e18": "Aktivera ögonblicksbilder",
+  "25e4bf405d8a741b": "Öppna i flikraden",
   "25e962f28e8be4fb": [
     "Senast körd ",
     [
@@ -7490,6 +7492,7 @@
   "300f34b1fe2a3b6a": "Återuppta avbrutna trådar automatiskt efter en uppdatering, krasch eller omstart av datorn i de valda miljöerna.",
   "3012aa4f77a3c1cb": "Miljön lades till",
   "3016661cafa0b0f7": "Klar",
+  "3016c4ae5a0aa31d": "Sessionsflikar",
   "301755cead3ee48c": "Stäng separat fönster",
   "301b6a247f93d3b3": "Sök författare",
   "3024842038c65a19": [
@@ -7729,6 +7732,7 @@
     ],
     " läser och agerar"
   ],
+  "318401b31cb15ef0": "Inga meddelanden ännu.",
   "3185100fcff5e9b5": "Commit är inte tillgängligt just nu.",
   "318dd11ac35246e4": "Öppna sidochatt",
   "318e47cb88f2b022": "Klienter på den här datorn",
@@ -7750,6 +7754,7 @@
   "31b2ff2fd55d999b": "Välj",
   "31b3ce6a65cc2e18": "Oväntat svar från talströmmen.",
   "31b60d3150b19482": "Den här frågan kan inte ta emot bilagor.",
+  "31b7ce3d72077f70": "Läser in förhandsvisning",
   "31bd498e7f9f1e6a": "Hantera",
   "31c5a7eb89641aba": "Redigera härifrån",
   "31ca09a5a167e0ab": "typografi avancerat prompt kod terminal typsnitt familj storlek individuellt",
@@ -9271,6 +9276,7 @@
     ],
     " sparade"
   ],
+  "3ad4dbf795200f70": "Stäng alla flikar",
   "3ae42022232d13ad": [
     "Urklipps-API:t är inte tillgängligt vid kopiering av checkout-kommandot för ",
     [
@@ -9850,6 +9856,12 @@
   "3dfea5720723bed0": "Kunde inte återuppta tråden.",
   "3e02b74615e20d82": "Manuell konfiguration",
   "3e04fb123bbf31b4": "Utkastets bilaga kunde inte sparas lokalt och kan gå förlorad vid navigering.",
+  "3e10062deffdf3e5": [
+    "Bilagor: ",
+    [
+      "count"
+    ]
+  ],
   "3e12875cfcd4c782": [
     "Pusha till ",
     [
@@ -15182,6 +15194,7 @@
     ],
     " klara"
   ],
+  "5cd8bf7293ce509b": "Stäng andra flikar",
   "5ce2bc280d4ade08": [
     "Stack #",
     {
@@ -16019,6 +16032,7 @@
   ],
   "62fa1bcd43970758": "Den uppladdade bilagan har gått ut. Ta bort den och bifoga den igen.",
   "63017a5a1c6eb4e8": "Offline",
+  "630f09fd746b4f13": "Rulla åt vänster",
   "6312d1646e5e3217": "Överhoppade",
   "6319cbefc79efd83": "Open VSX returnerade ett oväntat stort informationssvar.",
   "631ca7968ee42f73": "Om inloggningen inte återvänder till T3 Code, klistra in URL:en från den sista localhost-sidan.",
@@ -19151,6 +19165,13 @@
   "74452d03a978e159": "Etiketterna kunde inte läsas",
   "744985ab3a0d1e4e": "Avbryt",
   "744a9a7c84032115": "Avbryt en köad körning",
+  "744c88cc7dbc27c1": [
+    "Filer: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745025392ac984d3": [
     {
       "i": 1,
@@ -19159,6 +19180,13 @@
     " är angiven på servern, så den åsidosätter kontot som valts här tills den tas bort."
   ],
   "7451ec36a3e4cc08": "Utkastet ändrades",
+  "7456b97c38b60e30": [
+    "Omgångar: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745975a3581da25c": "Rensa transkriptioner",
   "745e5f986ecdbf3d": "Anslutningen återställdes",
   "74676ac4a7cd9524": "Grenprefix",
@@ -25841,6 +25869,7 @@
   "9d8419ae066f8832": "Ändra ordning",
   "9d853fd8bf0cc584": "Högerpanel: växla",
   "9d870d19f23c6721": "Bara inbyggda teman visar grafik, så det här temat visar versionsetiketten.",
+  "9d8be29c32ccaa70": "Rulla åt höger",
   "9d8cb9dccddedf93": [
     "Öppna källkoden för ",
     [
@@ -38568,6 +38597,7 @@
   "e84e6c201ab89df1": "Återställ till ärvt värde",
   "e855a298a345f695": "Väntar på att servern rapporterar detaljer om installation och autentisering.",
   "e860119a20aefc33": "Anpassade modellpriser",
+  "e861c55da0506833": "Flytta flik till början",
   "e86e515f1ecc08b7": "Den här miljösessionen har återkallats. Parkoppla den här enheten igen för att återställa åtkomsten.",
   "e87047c865c6386e": "Tillåter avgränsade bakgrundskontroller så länge någon prenumererande klient är ansluten.",
   "e89641b1ab544173": "Bladet kunde inte öppnas.",
@@ -41959,6 +41989,7 @@
     ]
   ],
   "fde32582280275c3": "Worktree-layout",
+  "fde4e843d123ffe2": "Stäng flik",
   "fde6363e9a175991": "Det tog för lång tid att läsa in licensmanifestet.",
   "fdebafe2d78433fd": "Kontrollera Expo-kontot innan du väljer ett projekt.",
   "fded5ecafb4a8e2c": [

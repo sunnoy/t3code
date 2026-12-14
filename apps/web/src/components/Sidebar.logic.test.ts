@@ -208,6 +208,34 @@ describe("resolveThreadStatusPill", () => {
     ).toMatchObject({ label: "Completed", pulse: false });
   });
 
+  it("gives each state the shape its glyph draws", () => {
+    const kind = (changes: object) =>
+      resolveThreadStatusPill({ thread: { ...baseThread, ...changes } })?.kind;
+    const settled = {
+      latestRun: makeLatestRun(),
+      lastVisitedAt: "2026-03-09T10:04:00.000Z",
+      runtime: { ...baseThread.runtime, status: "ready", activeRunId: null },
+    };
+    expect(kind({})).toBe("working");
+    expect(kind({ runtime: { ...baseThread.runtime, status: "starting" } })).toBe("working");
+    expect(kind({ connectionPhase: "reconnecting" })).toBe("working");
+    expect(kind({ connectionPhase: "offline" })).toBe("offline");
+    expect(kind({ blockedOnThreadWait: true })).toBe("waiting");
+    expect(kind({ hasPendingApprovals: true })).toBe("attention");
+    expect(kind({ hasPendingUserInput: true })).toBe("attention");
+    expect(kind({ pendingGuestMessageCount: 1 })).toBe("attention");
+    expect(kind({ ...settled, hasActionableProposedPlan: true })).toBe("attention");
+    expect(kind({ ...settled, interactionMode: "default" })).toBe("completed");
+    expect(
+      kind({
+        ...settled,
+        interactionMode: "default",
+        latestRun: { ...makeLatestRun(), status: "failed" },
+        runtime: { ...settled.runtime, status: "failed" },
+      }),
+    ).toBe("failed");
+  });
+
   it("shows failed, not completed, when the unseen run failed", () => {
     const failed = {
       ...baseThread,

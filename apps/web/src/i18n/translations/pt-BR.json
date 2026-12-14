@@ -3066,6 +3066,7 @@
   "1225c4b6cfbd1c9c": "Carregando a última execução…",
   "122c3e355699e69d": "Os agentes daqui poderão então iniciar threads lá, enviar mensagens e aguardá-las. Ele aparece em Clientes autorizados em Compartilhamento e acesso daquele ambiente, onde pode ser revogado.",
   "122d06b433fc7581": "Não foi possível carregar o arquivo. Ele pode ter sido movido ou excluído.",
+  "123051a00e03b44e": "Fechar abas à direita",
   "123b603bb41f3798": "Não foi possível vincular",
   "123cfce37039602e": "Checkout indisponível",
   "123d5a1dc0423a93": [
@@ -5895,6 +5896,7 @@
   ],
   "25d6c1f546c3d157": "Modelo de documento",
   "25e426ab34432e18": "Ativar snapshots",
+  "25e4bf405d8a741b": "Abrir na barra de abas",
   "25e962f28e8be4fb": [
     "Última execução ",
     [
@@ -7499,6 +7501,7 @@
   "300f34b1fe2a3b6a": "Retoma automaticamente as threads interrompidas após uma atualização, uma falha ou uma reinicialização da máquina nos ambientes selecionados.",
   "3012aa4f77a3c1cb": "Ambiente adicionado",
   "3016661cafa0b0f7": "Concluído",
+  "3016c4ae5a0aa31d": "Abas de sessão",
   "301755cead3ee48c": "Fechar a janela separada",
   "301b6a247f93d3b3": "Pesquisar autores",
   "3024842038c65a19": [
@@ -7738,6 +7741,7 @@
     ],
     ": ler e agir"
   ],
+  "318401b31cb15ef0": "Ainda não há mensagens.",
   "3185100fcff5e9b5": "O commit não está disponível no momento.",
   "318dd11ac35246e4": "Abrir chat paralelo",
   "318e47cb88f2b022": "Clientes nesta máquina",
@@ -7759,6 +7763,7 @@
   "31b2ff2fd55d999b": "Selecionar",
   "31b3ce6a65cc2e18": "Resposta inesperada do stream de fala.",
   "31b60d3150b19482": "Esta pergunta não aceita anexos.",
+  "31b7ce3d72077f70": "Carregando prévia",
   "31bd498e7f9f1e6a": "Gerenciar",
   "31c5a7eb89641aba": "Editar a partir daqui",
   "31ca09a5a167e0ab": "tipografia avançado prompt código terminal fonte família tamanho individualmente",
@@ -9289,6 +9294,7 @@
     ],
     " guardados"
   ],
+  "3ad4dbf795200f70": "Fechar todas as abas",
   "3ae42022232d13ad": [
     "A API da área de transferência não está disponível ao copiar o comando de checkout ",
     [
@@ -9862,6 +9868,12 @@
   "3dfea5720723bed0": "Não foi possível retomar a thread.",
   "3e02b74615e20d82": "Configuração manual",
   "3e04fb123bbf31b4": "Não foi possível salvar o anexo do rascunho localmente, e ele pode se perder ao navegar.",
+  "3e10062deffdf3e5": [
+    "Anexos: ",
+    [
+      "count"
+    ]
+  ],
   "3e12875cfcd4c782": [
     "Push em ",
     [
@@ -15194,6 +15206,7 @@
     ],
     " concluídos"
   ],
+  "5cd8bf7293ce509b": "Fechar outras abas",
   "5ce2bc280d4ade08": [
     "Pilha #",
     {
@@ -16040,6 +16053,7 @@
   ],
   "62fa1bcd43970758": "O anexo enviado expirou. Remova-o e anexe-o novamente.",
   "63017a5a1c6eb4e8": "Offline",
+  "630f09fd746b4f13": "Rolar para a esquerda",
   "6312d1646e5e3217": "Ignorados",
   "6319cbefc79efd83": "O Open VSX retornou uma resposta de detalhes inesperadamente grande.",
   "631ca7968ee42f73": "Se o login não voltar ao T3 Code, cole a URL da página final do localhost.",
@@ -19179,6 +19193,13 @@
   "74452d03a978e159": "Não foi possível ler os rótulos",
   "744985ab3a0d1e4e": "Cancelar",
   "744a9a7c84032115": "Cancelar uma execução na fila",
+  "744c88cc7dbc27c1": [
+    "Arquivos: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745025392ac984d3": [
     {
       "i": 1,
@@ -19187,6 +19208,13 @@
     " está definido no servidor, então substitui a conta escolhida aqui até ser removido."
   ],
   "7451ec36a3e4cc08": "O rascunho mudou",
+  "7456b97c38b60e30": [
+    "Turnos: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "745975a3581da25c": "Limpar transcrições",
   "745e5f986ecdbf3d": "A conexão foi redefinida",
   "74676ac4a7cd9524": "Prefixo do branch",
@@ -25866,6 +25894,7 @@
   "9d8419ae066f8832": "Reordenar",
   "9d853fd8bf0cc584": "Painel direito: alternar",
   "9d870d19f23c6721": "Só os temas integrados mostram arte, então este tema mostra a pílula de versão.",
+  "9d8be29c32ccaa70": "Rolar para a direita",
   "9d8cb9dccddedf93": [
     "Abrir o código-fonte de ",
     [
@@ -38611,6 +38640,7 @@
   "e84e6c201ab89df1": "Redefinir para o valor herdado",
   "e855a298a345f695": "Aguardando o servidor informar os detalhes de instalação e autenticação.",
   "e860119a20aefc33": "Preços personalizados de modelos",
+  "e861c55da0506833": "Mover aba para o início",
   "e86e515f1ecc08b7": "Esta sessão do ambiente foi revogada. Pareie este dispositivo novamente para restaurar o acesso.",
   "e87047c865c6386e": "Permite verificações em segundo plano com escopo enquanto algum cliente inscrito estiver conectado.",
   "e89641b1ab544173": "Não foi possível abrir esta planilha.",
@@ -42012,6 +42042,7 @@
     ]
   ],
   "fde32582280275c3": "Layout de worktree",
+  "fde4e843d123ffe2": "Fechar aba",
   "fde6363e9a175991": "O manifesto de licenças demorou demais para carregar.",
   "fdebafe2d78433fd": "Verifique a conta Expo antes de escolher um projeto.",
   "fded5ecafb4a8e2c": [
