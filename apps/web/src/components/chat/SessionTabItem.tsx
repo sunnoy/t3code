@@ -26,6 +26,7 @@ import { ProjectFavicon } from "../ProjectFavicon";
 import { ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadPreviewCard, useSessionStatus } from "../ThreadPreviewCard";
 import { ThreadStatusGlyph } from "../ThreadStatusGlyph";
+import { sessionTabAccent } from "../sidebar/sessionTabAccent";
 import { SidebarProviderStack, type SidebarProviderEntry } from "../sidebar/SidebarThreadRow";
 import { useThreadIntentPrefetch } from "../sidebar/useThreadIntentPrefetch";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -120,6 +121,12 @@ export const SessionTabItem = memo(function SessionTabItem({
     ) : (
       gt`Loading…`
     ));
+  const accent = sessionTabAccent(provider?.accentColor);
+  // Icons keep their color at full strength only on the active tab. The status glyph never
+  // recedes: a background tab may be waiting on the user.
+  const recede =
+    !isActive &&
+    "opacity-50 group-hover/session-tab:opacity-100 group-focus-visible/session-tab:opacity-100";
   const keep = () => useSessionTabsStore.getState().keepTab(threadRef);
   const hoverCard = shell ? (
     <ThreadPreviewCard
@@ -264,8 +271,8 @@ export const SessionTabItem = memo(function SessionTabItem({
             "group/session-tab relative flex h-6 min-w-40 max-w-52 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-2 pe-1.5 text-xs select-none [-webkit-app-region:no-drag] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
             "before:absolute before:-start-px before:hidden before:h-3 before:w-px before:bg-border",
             isActive
-              ? "font-medium text-foreground light:bg-card light:shadow-xs light:ring-1 light:ring-border/80 light:ring-inset dark:bg-foreground/12 forced-colors:outline-2"
-              : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
+              ? "font-semibold text-foreground light:bg-card light:shadow-xs light:ring-1 light:ring-border/80 light:ring-inset dark:bg-foreground/15 forced-colors:outline-2"
+              : "text-muted-foreground hover:bg-accent/70 hover:text-foreground dark:not-hover:text-muted-foreground/75",
             dragging && "opacity-40",
             dropEdge &&
               "after:pointer-events-none after:absolute after:inset-y-0.5 after:w-0.5 after:rounded-full after:bg-primary",
@@ -275,18 +282,23 @@ export const SessionTabItem = memo(function SessionTabItem({
         />
       }
     >
+      {isActive ? (
+        <span
+          aria-hidden
+          data-session-tab-underline=""
+          className={cn(
+            "pointer-events-none absolute inset-x-1.5 -bottom-0.75 h-0.5 rounded-full",
+            accent.className,
+          )}
+          style={accent.style}
+        />
+      ) : null}
       {project ? (
-        <ProjectFavicon project={project} className="size-3.5 shrink-0 rounded-xs" />
+        <ProjectFavicon project={project} className={cn("size-3.5 shrink-0 rounded-xs", recede)} />
       ) : (
-        <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        <FolderIcon className={cn("size-3.5 shrink-0 text-muted-foreground", recede)} />
       )}
-      <span
-        className={cn(
-          "min-w-0 flex-1 truncate",
-          preview && "font-normal text-muted-foreground italic",
-        )}
-        dir="auto"
-      >
+      <span className={cn("min-w-0 flex-1 truncate", preview && "italic")} dir="auto">
         {title}
       </span>
       {provider ? (
@@ -298,7 +310,7 @@ export const SessionTabItem = memo(function SessionTabItem({
           accentColor={provider.accentColor}
           showBadge={showInitials}
           size="compact"
-          className="gap-1"
+          className={cn("gap-1", recede)}
           badgeClassName="static h-3.5 min-w-4 rounded-sm border-0 px-0.75 font-mono text-3xs shadow-none"
         />
       ) : null}
