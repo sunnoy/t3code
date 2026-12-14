@@ -69,6 +69,7 @@ import {
   collapseExpandedComposerCursor,
 } from "../../composer-logic";
 import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
+import { useSessionTabsStore } from "~/sessionTabsStore";
 import { recordPromptSent } from "../GitHubStarPrompt";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
@@ -1497,6 +1498,8 @@ export function useComposerSend(input: ComposerSendInput) {
         return;
       }
     }
+    // Keep the submitted thread before a second sidebar click can replace its preview.
+    useSessionTabsStore.getState().keepTab(scopeThreadRef(environmentId, threadIdForSend));
     if (sendQueuesBehindSetup) {
       setSetupQueueSendThreadKey(activeThreadKey);
     } else if (isCurrentRouteThread()) {

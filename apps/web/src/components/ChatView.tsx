@@ -92,6 +92,7 @@ import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
+import { SessionTabBar } from "./chat/SessionTabBar";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
@@ -4197,6 +4198,10 @@ export default function ChatView(props: ChatViewProps) {
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
             />
           </header>
+        )}
+
+        {embedded || poppedOut ? null : (
+          <SessionTabBar activeThreadRef={isServerThread ? activeThreadRef : null} />
         )}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">

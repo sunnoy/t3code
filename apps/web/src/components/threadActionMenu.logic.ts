@@ -6,6 +6,7 @@ import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
   | "find"
+  | "toggle-session-tab"
   | "popout"
   | "new-thread-on-branch"
   | "turn-into-project"
@@ -109,6 +110,7 @@ export interface ThreadActionMenuState {
   /** Labs pop-out windows are on, or the thread has a window to return from. */
   readonly canPopout?: boolean;
   readonly isPoppedOut?: boolean;
+  readonly isInSessionTabs?: boolean;
   /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;
   readonly grouped?: boolean;
@@ -164,6 +166,7 @@ export type SidebarThreadMenuState = Omit<
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
   return ![
     "find",
+    "toggle-session-tab",
     "organize",
     "hand-off",
     "popout",
@@ -374,6 +377,16 @@ export function buildSidebarThreadMenuItems(
   resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const status: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.isInSessionTabs !== undefined
+      ? [
+          {
+            id: "toggle-session-tab" as const,
+            label: state.isInSessionTabs
+              ? resolve(msg("Close tab"))
+              : resolve(msg("Open in tab bar")),
+          },
+        ]
+      : []),
     ...(state.supports.pinning
       ? [
           state.isPinned
@@ -550,6 +563,16 @@ export function buildThreadActionMenuItems(
       : []),
     ...(state.canFind
       ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
+      : []),
+    ...(state.isInSessionTabs !== undefined
+      ? [
+          {
+            id: "toggle-session-tab" as const,
+            label: state.isInSessionTabs
+              ? resolve(msg("Close tab"))
+              : resolve(msg("Open in tab bar")),
+          },
+        ]
       : []),
     ...(state.canPopout && !state.isPoppedOut
       ? [
