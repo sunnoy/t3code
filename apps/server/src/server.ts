@@ -54,6 +54,7 @@ import {
 } from "./httpResponseErrorGuard.ts";
 import { claimLoopback, needsLoopbackClaim } from "./loopbackClaim.ts";
 import * as Ws from "./ws.ts";
+import * as DesktopFrontend from "./fork/desktopFrontend.ts";
 import * as ToolsHubHttp from "./fork/toolsHub/http.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
@@ -1016,7 +1017,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
     ToolsHubHttp.layerToolsHubRoutes,
-    ServerHttp.layerStaticAndDevRoute,
+    ServerHttp.layerStaticAndDevRoute.pipe(Layer.provide(DesktopFrontend.layer)),
     Ws.layer,
     speechStreamRouteLayer,
     SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,
