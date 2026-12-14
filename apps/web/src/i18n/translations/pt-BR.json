@@ -23383,5 +23383,31 @@
     ["version"],
     " está disponível. Abra a página de download."
   ],
-  "cc6461a1c5d81ba4": "Início do T3C Code"
+  "cc6461a1c5d81ba4": "Início do T3C Code",
+  "123051a00e03b44e": "Fechar abas à direita",
+  "25e4bf405d8a741b": "Abrir na barra de abas",
+  "3016c4ae5a0aa31d": "Abas de sessão",
+  "318401b31cb15ef0": "Ainda não há mensagens.",
+  "31b7ce3d72077f70": "Carregando prévia",
+  "3ad4dbf795200f70": "Fechar todas as abas",
+  "3e10062deffdf3e5": ["Anexos: ", ["count"]],
+  "5cd8bf7293ce509b": "Fechar outras abas",
+  "630f09fd746b4f13": "Rolar para a esquerda",
+  "744c88cc7dbc27c1": [
+    "Arquivos: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7456b97c38b60e30": [
+    "Turnos: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9d8be29c32ccaa70": "Rolar para a direita",
+  "e861c55da0506833": "Mover aba para o início",
+  "fde4e843d123ffe2": "Fechar aba"
 }

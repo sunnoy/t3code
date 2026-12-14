@@ -23071,5 +23071,31 @@
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
   "58656aa7dc32d24e": ["Update ", ["version"], " available. Open the download page."],
-  "cc6461a1c5d81ba4": "T3C Code home"
+  "cc6461a1c5d81ba4": "T3C Code home",
+  "123051a00e03b44e": "Close tabs to the right",
+  "25e4bf405d8a741b": "Open in tab bar",
+  "3016c4ae5a0aa31d": "Session tab bar",
+  "318401b31cb15ef0": "No conversation messages yet.",
+  "31b7ce3d72077f70": "Loading thread preview",
+  "3ad4dbf795200f70": "Clear all tabs",
+  "3e10062deffdf3e5": [["count"], " attachment(s)"],
+  "5cd8bf7293ce509b": "Close other tabs",
+  "630f09fd746b4f13": "Scroll left",
+  "744c88cc7dbc27c1": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " files"
+  ],
+  "7456b97c38b60e30": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " turns"
+  ],
+  "9d8be29c32ccaa70": "Scroll right",
+  "e861c55da0506833": "Move tab to start",
+  "fde4e843d123ffe2": "Close tab"
 }

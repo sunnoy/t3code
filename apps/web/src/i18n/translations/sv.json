@@ -23212,5 +23212,31 @@
   "4dfea773d58f15a8": ["Indata: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]],
   "58656aa7dc32d24e": ["Uppdatering ", ["version"], " är tillgänglig. Öppna nedladdningssidan."],
-  "cc6461a1c5d81ba4": "T3C Code start"
+  "cc6461a1c5d81ba4": "T3C Code start",
+  "123051a00e03b44e": "Stäng flikar till höger",
+  "25e4bf405d8a741b": "Öppna i flikraden",
+  "3016c4ae5a0aa31d": "Sessionsflikar",
+  "318401b31cb15ef0": "Inga meddelanden ännu.",
+  "31b7ce3d72077f70": "Läser in förhandsvisning",
+  "3ad4dbf795200f70": "Stäng alla flikar",
+  "3e10062deffdf3e5": ["Bilagor: ", ["count"]],
+  "5cd8bf7293ce509b": "Stäng andra flikar",
+  "630f09fd746b4f13": "Rulla åt vänster",
+  "744c88cc7dbc27c1": [
+    "Filer: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7456b97c38b60e30": [
+    "Omgångar: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9d8be29c32ccaa70": "Rulla åt höger",
+  "e861c55da0506833": "Flytta flik till början",
+  "fde4e843d123ffe2": "Stäng flik"
 }

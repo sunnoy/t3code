@@ -38,6 +38,7 @@ import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { popOutThread } from "../threadPopoutActions";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
+import { isThreadInSessionTabs, toggleThreadInSessionTabs } from "../sessionTabsStore";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { m } from "../i18n/messages";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
@@ -162,6 +163,7 @@ export function useThreadActionMenu(input: {
       // With Labs off, an open window still offers its way back.
       canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
       isPoppedOut: wasPoppedOut,
+      isInSessionTabs: isThreadInSessionTabs(threadRef),
       canRename: onStartRename !== undefined,
       ...(groups ? { grouped: !!thread.group, groups } : {}),
       branch: thread.branch ?? null,
@@ -241,6 +243,9 @@ export function useThreadActionMenu(input: {
           return;
         case "find":
           onFind?.(threadRef);
+          return;
+        case "toggle-session-tab":
+          toggleThreadInSessionTabs(threadRef);
           return;
         case "popout":
           if (!wasPoppedOut) {

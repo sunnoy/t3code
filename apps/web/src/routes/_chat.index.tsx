@@ -1,6 +1,6 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -21,6 +21,8 @@ import {
   useVisibleThreadShells,
 } from "../state/entities";
 import { useEnvironments } from "../state/environments";
+import { isSessionTabAutoPruned, useSessionTabsStore } from "../sessionTabsStore";
+import { buildThreadRouteParams } from "../threadRoutes";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
@@ -42,6 +44,24 @@ function IndexDraftLanding() {
   const router = useRouter();
   // Read at effect time; this page can stay mounted while the router is already navigating away.
   const isStillOnIndex = useEffectEvent(() => router.state.location.pathname === "/");
+  const restoreSession = useEffectEvent(() => {
+    // Only a fresh landing on / resumes a tab. Explicit routes and in-app navigation win.
+    if (router.state.location.state.__TSR_index !== 0) return false;
+    const { tabs, lastActiveKey } = useSessionTabsStore.getState();
+    const tab = tabs.find(({ threadRef }) => scopedThreadKey(threadRef) === lastActiveKey);
+    if (!tab) return false;
+    const thread = threads.find(
+      (item) =>
+        item.environmentId === tab.threadRef.environmentId && item.id === tab.threadRef.threadId,
+    );
+    if (!thread || isSessionTabAutoPruned(thread)) return false;
+    void router.navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(tab.threadRef),
+      replace: true,
+    });
+    return true;
+  });
   const startedAttemptRef = useRef<number | null>(null);
   const [startState, setStartState] = useState({ failed: false, retryRequest: 0 });
 
@@ -64,6 +84,7 @@ function IndexDraftLanding() {
       return;
     }
     startedAttemptRef.current = attempt;
+    if (restoreSession()) return;
     void handleNewThread(projectRef, { replace: true })
       .then((opened) => {
         if (opened === null) {

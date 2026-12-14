@@ -881,6 +881,10 @@ export interface ThreadStatusPill {
   colorClass: string;
   dotClass: string;
   pulse: boolean;
+  /** The shape `ThreadStatusGlyph` draws. "attention" waits on the user. */
+  kind: "working" | "attention" | "failed" | "completed" | "waiting" | "offline";
+  /** Opaque, unlike `colorClass`, so a small glyph holds its own beside a colored badge. */
+  glyphClass: string;
 }
 
 type ThreadStatusInput = Pick<
@@ -1280,6 +1284,8 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-amber-600 dark:text-amber-300/90",
       dotClass: "bg-amber-500 dark:bg-amber-300/90",
       pulse: false,
+      kind: "attention",
+      glyphClass: "text-amber-600 dark:text-amber-400",
     };
   }
 
@@ -1289,6 +1295,8 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-indigo-600 dark:text-indigo-300/90",
       dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
       pulse: false,
+      kind: "attention",
+      glyphClass: "text-indigo-600 dark:text-indigo-400",
     };
   }
 
@@ -1298,6 +1306,8 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-guest-foreground",
       dotClass: "bg-guest",
       pulse: false,
+      kind: "attention",
+      glyphClass: "text-guest",
     };
   }
 
@@ -1313,6 +1323,8 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-sidebar-muted-foreground",
       dotClass: "bg-sidebar-muted-foreground",
       pulse: false,
+      kind: connectionStatus === "offline" ? "offline" : "working",
+      glyphClass: "text-muted-foreground",
     };
   }
 
@@ -1326,6 +1338,8 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-sky-600 dark:text-sky-300/80",
       dotClass: "bg-sky-500 dark:bg-sky-300/80",
       pulse: true,
+      kind: "working",
+      glyphClass: "text-sky-600 dark:text-sky-400",
     };
   }
 
@@ -1339,14 +1353,18 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-sky-600 dark:text-sky-300/80",
       dotClass: "bg-sky-500 dark:bg-sky-300/80",
       pulse: true,
+      kind: "working",
+      glyphClass: "text-sky-600 dark:text-sky-400",
     };
   }
 
-  const waiting = {
+  const waiting: ThreadStatusPill = {
     label: msg("Waiting"),
     colorClass: "text-sidebar-muted-foreground",
     dotClass: "bg-sidebar-muted-foreground",
     pulse: false,
+    kind: "waiting",
+    glyphClass: "text-muted-foreground",
   };
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) return waiting;
 
@@ -1357,6 +1375,8 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-red-600 dark:text-red-300/90",
       dotClass: "bg-red-500 dark:bg-red-300/90",
       pulse: false,
+      kind: "failed",
+      glyphClass: "text-red-600 dark:text-red-400",
     };
   }
 
@@ -1373,6 +1393,8 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-violet-600 dark:text-violet-300/90",
       dotClass: "bg-violet-500 dark:bg-violet-300/90",
       pulse: false,
+      kind: "attention",
+      glyphClass: "text-violet-600 dark:text-violet-400",
     };
   }
 
@@ -1382,6 +1404,8 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-emerald-600 dark:text-emerald-300/90",
       dotClass: "bg-emerald-500 dark:bg-emerald-300/90",
       pulse: false,
+      kind: "completed",
+      glyphClass: "text-emerald-600 dark:text-emerald-400",
     };
   }
 

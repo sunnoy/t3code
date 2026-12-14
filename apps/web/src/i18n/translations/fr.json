@@ -23482,5 +23482,31 @@
     ["version"],
     " est disponible. Ouvrez la page de téléchargement."
   ],
-  "cc6461a1c5d81ba4": "Accueil T3C Code"
+  "cc6461a1c5d81ba4": "Accueil T3C Code",
+  "123051a00e03b44e": "Fermer les onglets à droite",
+  "25e4bf405d8a741b": "Ouvrir dans la barre d’onglets",
+  "3016c4ae5a0aa31d": "Onglets de session",
+  "318401b31cb15ef0": "Aucun message pour le moment.",
+  "31b7ce3d72077f70": "Chargement de l’aperçu",
+  "3ad4dbf795200f70": "Fermer tous les onglets",
+  "3e10062deffdf3e5": ["Pièces jointes : ", ["count"]],
+  "5cd8bf7293ce509b": "Fermer les autres onglets",
+  "630f09fd746b4f13": "Défiler vers la gauche",
+  "744c88cc7dbc27c1": [
+    "Fichiers : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7456b97c38b60e30": [
+    "Tours : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9d8be29c32ccaa70": "Défiler vers la droite",
+  "e861c55da0506833": "Déplacer l’onglet au début",
+  "fde4e843d123ffe2": "Fermer l’onglet"
 }

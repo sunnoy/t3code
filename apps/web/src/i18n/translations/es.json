@@ -23371,5 +23371,31 @@
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Salida: ", ["tokens"]],
   "58656aa7dc32d24e": ["Actualización ", ["version"], " disponible. Abre la página de descarga."],
-  "cc6461a1c5d81ba4": "Inicio de T3C Code"
+  "cc6461a1c5d81ba4": "Inicio de T3C Code",
+  "123051a00e03b44e": "Cerrar pestañas a la derecha",
+  "25e4bf405d8a741b": "Abrir en la barra de pestañas",
+  "3016c4ae5a0aa31d": "Pestañas de sesión",
+  "318401b31cb15ef0": "Aún no hay mensajes.",
+  "31b7ce3d72077f70": "Cargando vista previa",
+  "3ad4dbf795200f70": "Cerrar todas las pestañas",
+  "3e10062deffdf3e5": ["Archivos adjuntos: ", ["count"]],
+  "5cd8bf7293ce509b": "Cerrar otras pestañas",
+  "630f09fd746b4f13": "Desplazar a la izquierda",
+  "744c88cc7dbc27c1": [
+    "Archivos: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7456b97c38b60e30": [
+    "Turnos: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9d8be29c32ccaa70": "Desplazar a la derecha",
+  "e861c55da0506833": "Mover pestaña al inicio",
+  "fde4e843d123ffe2": "Cerrar pestaña"
 }
