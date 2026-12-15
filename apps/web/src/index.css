@@ -694,6 +694,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   will-change: var(--visible-animation-will-change, auto);
 }
 
+/* For spinners that stay up while a thread runs: eight frames a second, like the duty-cycled
+   indicators above, instead of a composite on every vsync. */
+@utility visible-animate-spin-stepped {
+  animation: var(--animate-spin);
+  animation-timing-function: steps(8);
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
+}
+
 @keyframes live-activity-focus {
   from {
     transform: translateX(0);

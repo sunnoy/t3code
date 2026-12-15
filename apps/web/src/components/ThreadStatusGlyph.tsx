@@ -25,7 +25,7 @@ export function ThreadStatusGlyph(props: { status: ThreadStatusPill; className?:
           aria-hidden
           data-status-glyph={kind}
           className={cn(
-            "box-border rounded-full border-2 border-current/25 border-e-current border-t-current motion-safe:visible-animate-spin",
+            "box-border rounded-full border-2 border-current/25 border-e-current border-t-current motion-safe:visible-animate-spin-stepped",
             className,
           )}
         />
