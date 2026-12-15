@@ -5,14 +5,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import {
-  memo,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type WheelEvent as ReactWheelEvent,
-} from "react";
+import { memo, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
 
 import { observeResize } from "~/lib/observeResize";
 import { useSessionTabsStore } from "~/sessionTabsStore";
@@ -63,34 +56,51 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
     ? activeKey
     : null;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- save the route actually displayed, including history navigation, without navigating other windows
+  const hasTabs = tabs.length > 0;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounces localStorage persistence so rapid tab switches avoid synchronous JSON serialization on the switch frame
   useEffect(() => {
-    if (activeTabKey) useSessionTabsStore.getState().rememberActive(activeTabKey);
+    if (!activeTabKey) return;
+    const timer = window.setTimeout(() => {
+      useSessionTabsStore.getState().rememberActive(activeTabKey);
+    }, 250);
+    return () => window.clearTimeout(timer);
   }, [activeTabKey]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep scroll affordances in sync with the actual viewport, including panel resizes
-  useLayoutEffect(() => {
+  const updateScrollAffordances = () => {
     const el = scrollRef.current;
     if (!el) return;
-    const update = () => {
-      setLeft(el.scrollLeft > 1);
-      setRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+    setLeft(el.scrollLeft > 1);
+    setRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+  };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches ResizeObserver and scroll listeners once while the bar is mounted so tab switches do not re-subscribe and flushSync
+  useEffect(() => {
+    if (!hasTabs) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const stopObserving = observeResize(el, updateScrollAffordances);
+    el.addEventListener("scroll", updateScrollAffordances, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", updateScrollAffordances);
+      stopObserving();
     };
-    const revealCurrent = () => {
+  }, [hasTabs]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveals the active tab and refreshes scroll affordances after paint instead of forcing synchronous layout during a tab switch
+  useEffect(() => {
+    if (!hasTabs) return;
+    const frame = window.requestAnimationFrame(() => {
+      const el = scrollRef.current;
+      if (!el) return;
       el.querySelector('[aria-selected="true"]')?.scrollIntoView({
         block: "nearest",
         inline: "nearest",
       });
-      update();
-    };
-    revealCurrent();
-    const stopObserving = observeResize(el, revealCurrent);
-    el.addEventListener("scroll", update, { passive: true });
-    return () => {
-      el.removeEventListener("scroll", update);
-      stopObserving();
-    };
-  }, [tabs, activeKey]);
+      updateScrollAffordances();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [hasTabs, tabs, activeKey]);
   const scroll = (direction: number) => {
     const el = scrollRef.current;
     if (el) el.scrollBy({ left: direction * el.clientWidth * 0.75 });
