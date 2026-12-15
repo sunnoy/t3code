@@ -5,11 +5,21 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
+import {
+  memo,
+  startTransition,
+  useEffect,
+  useRef,
+  useState,
+  type WheelEvent as ReactWheelEvent,
+} from "react";
 
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useSessionTabsStore } from "~/sessionTabsStore";
 import { useHiddenThreadKeys } from "~/state/entities";
+import { environmentThreadResumeCacheAtom } from "~/state/threads";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { sidebarProviderEntriesAtom } from "../Sidebar";
 import type { SidebarProviderEntry } from "../sidebar/SidebarThreadRow";
@@ -23,6 +33,9 @@ interface SessionTabBarProps {
 }
 
 const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
+// Hold in-memory resume snapshots (without background streams) for recently visited open tabs
+// so switching back after >5 min avoids IndexedDB and full-snapshot round-trips.
+const MAX_RETAINED_SESSION_TAB_CACHES = 4;
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -49,22 +62,84 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
   const [drop, setDrop] = useState<{ key: string; edge: "before" | "after" } | null>(null);
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
+  const [pendingSwitch, setPendingSwitch] = useState<{
+    seq: number;
+    fromKey: string | null;
+    toKey: string;
+  } | null>(null);
+  const navSeqRef = useRef(0);
+  const recentTabKeysRef = useRef<string[]>([]);
+  const retainedCachesRef = useRef<Map<string, () => void>>(new Map());
 
   const activeKey = activeThreadRef ? scopedThreadKey(activeThreadRef) : null;
 
   const activeTabKey = tabs.some(({ threadRef }) => scopedThreadKey(threadRef) === activeKey)
     ? activeKey
     : null;
+  const displayActiveKey =
+    pendingSwitch !== null &&
+    pendingSwitch.fromKey === activeKey &&
+    tabs.some(({ threadRef }) => scopedThreadKey(threadRef) === pendingSwitch.toKey)
+      ? pendingSwitch.toKey
+      : activeKey;
 
   const hasTabs = tabs.length > 0;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounces localStorage persistence so rapid tab switches avoid synchronous JSON serialization on the switch frame
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retains resume-cache atoms for the most recently used open tabs without keeping background streams open
+  useEffect(() => {
+    const openByKey = new Map(
+      tabs.map((entry) => [scopedThreadKey(entry.threadRef), entry.threadRef]),
+    );
+    const nextRecent = recentTabKeysRef.current.filter((key) => openByKey.has(key));
+    if (activeTabKey && openByKey.has(activeTabKey)) {
+      const idx = nextRecent.indexOf(activeTabKey);
+      if (idx >= 0) nextRecent.splice(idx, 1);
+      nextRecent.unshift(activeTabKey);
+    }
+    recentTabKeysRef.current = nextRecent;
+    const desiredKeys = new Set(nextRecent.slice(0, MAX_RETAINED_SESSION_TAB_CACHES));
+    const retained = retainedCachesRef.current;
+    for (const [key, release] of retained) {
+      if (!desiredKeys.has(key)) {
+        release();
+        retained.delete(key);
+      }
+    }
+    for (const key of desiredKeys) {
+      if (retained.has(key)) continue;
+      const ref = openByKey.get(key);
+      if (!ref) continue;
+      retained.set(
+        key,
+        appAtomRegistry.mount(environmentThreadResumeCacheAtom(ref.environmentId, ref.threadId)),
+      );
+    }
+  }, [tabs, activeTabKey]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases retained resume-cache mounts when the tab bar unmounts
+  useEffect(
+    () => () => {
+      for (const release of retainedCachesRef.current.values()) release();
+      retainedCachesRef.current.clear();
+    },
+    [],
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounces localStorage persistence so rapid tab switches avoid synchronous JSON serialization, while flushing on pagehide
   useEffect(() => {
     if (!activeTabKey) return;
-    const timer = window.setTimeout(() => {
+    let flushed = false;
+    const flush = () => {
+      if (flushed) return;
+      flushed = true;
       useSessionTabsStore.getState().rememberActive(activeTabKey);
-    }, 250);
-    return () => window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(flush, 250);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", flush);
+    };
   }, [activeTabKey]);
 
   const updateScrollAffordances = () => {
@@ -100,51 +175,74 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
       updateScrollAffordances();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [hasTabs, tabs, activeKey]);
+  }, [hasTabs, tabs, displayActiveKey]);
   const scroll = (direction: number) => {
     const el = scrollRef.current;
     if (el) el.scrollBy({ left: direction * el.clientWidth * 0.75 });
   };
 
-  const handleSelect = (ref: ScopedThreadRef) => {
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(ref),
+  // Stable callbacks keep memoized SessionTabItem rows from re-rendering across tab switches.
+  const handleSelect = useStableCallback((ref: ScopedThreadRef) => {
+    const targetKey = scopedThreadKey(ref);
+    if (targetKey === activeKey && pendingSwitch === null) {
+      return;
+    }
+    const seq = ++navSeqRef.current;
+    setPendingSwitch({ seq, fromKey: activeKey, toKey: targetKey });
+    startTransition(() => {
+      void navigate({
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(ref),
+      }).finally(() => {
+        if (navSeqRef.current === seq) setPendingSwitch(null);
+      });
     });
-  };
+  });
 
-  const handleClose = (ref: ScopedThreadRef, wasActive: boolean) => {
+  const handleClose = useStableCallback((ref: ScopedThreadRef, _wasActive: boolean) => {
     const currentTabs = tabs;
     const targetKey = scopedThreadKey(ref);
     const idx = currentTabs.findIndex((entry) => scopedThreadKey(entry.threadRef) === targetKey);
+    const wasActualActive = targetKey === activeKey;
+    const wasPendingTarget = pendingSwitch?.toKey === targetKey;
+    if (wasPendingTarget) {
+      navSeqRef.current += 1;
+      setPendingSwitch(null);
+    }
     removeTab(ref);
-    if (!wasActive || idx < 0) return;
+    if (!(wasActualActive || wasPendingTarget) || idx < 0) return;
     const remaining = currentTabs.filter((entry) => scopedThreadKey(entry.threadRef) !== targetKey);
     const next = remaining[idx] ?? remaining[idx - 1];
     if (next) {
-      void navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(next.threadRef),
+      const seq = ++navSeqRef.current;
+      setPendingSwitch({ seq, fromKey: activeKey, toKey: scopedThreadKey(next.threadRef) });
+      startTransition(() => {
+        void navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(next.threadRef),
+        }).finally(() => {
+          if (navSeqRef.current === seq) setPendingSwitch(null);
+        });
       });
     }
-  };
+  });
 
-  const finishDrag = () => {
+  const finishDrag = useStableCallback(() => {
     setDraggingKey(null);
     setDrop(null);
-  };
+  });
   // Outside the map, so a tab switch re-renders only the two tabs whose props change.
-  const handleDragOverKey = (key: string | null, edge?: "before" | "after") => {
+  const handleDragOverKey = useStableCallback((key: string | null, edge?: "before" | "after") => {
     if (!draggingKey || key === draggingKey || !key || !edge) setDrop(null);
     else
       setDrop((current) =>
         current?.key === key && current.edge === edge ? current : { key, edge },
       );
-  };
-  const handleDropKey = (targetKey: string, edge: "before" | "after") => {
+  });
+  const handleDropKey = useStableCallback((targetKey: string, edge: "before" | "after") => {
     if (draggingKey) reorderTab(draggingKey, targetKey, edge);
     finishDrag();
-  };
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keyboard shortcuts for switching session tabs
   useEffect(() => {
@@ -165,8 +263,8 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
       if (!isCtrlPage && !isAltArrow) return;
 
       const delta = event.key === "PageDown" || event.key === "ArrowRight" ? 1 : -1;
-      const currentIndex = activeKey
-        ? tabs.findIndex((entry) => scopedThreadKey(entry.threadRef) === activeKey)
+      const currentIndex = displayActiveKey
+        ? tabs.findIndex((entry) => scopedThreadKey(entry.threadRef) === displayActiveKey)
         : -1;
       const nextIndex = currentIndex < 0 ? 0 : (currentIndex + delta + tabs.length) % tabs.length;
       const nextTab = tabs[nextIndex];
@@ -176,7 +274,7 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tabs, activeKey, handleSelect]);
+  }, [tabs, displayActiveKey, handleSelect]);
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     const el = scrollRef.current;
@@ -223,7 +321,7 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
                 key={tabKey}
                 threadRef={entry.threadRef}
                 tabKey={tabKey}
-                isActive={tabKey === activeKey}
+                isActive={tabKey === displayActiveKey}
                 preview={entry.preview === true}
                 index={index}
                 total={tabs.length}

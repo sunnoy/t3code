@@ -120,6 +120,7 @@ import {
   timelineTurnFoldRunIdsByEntryId,
   timelineRowHistoryEndOrdinal,
   liveAnswerPreview,
+  liveAnswerPreviewSource,
   type MessagesTimelineRow,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
@@ -1156,9 +1157,18 @@ const ConversationTimeline = memo(function ConversationTimeline({
     }
     return isAtEnd;
   };
+  const rememberPositionPendingRef = useRef<{
+    frame: number;
+    threadKey: string;
+    followingEnd: boolean;
+  } | null>(null);
   // A follow release without a scroll after it would leave the position
-  // remembered as following.
+  // remembered as following. Also flip any queued scroll measurement so it
+  // cannot overwrite the release on the next animation frame.
   const rememberReleasedPosition = () => {
+    if (rememberPositionPendingRef.current !== null) {
+      rememberPositionPendingRef.current.followingEnd = false;
+    }
     const last = lastRememberedRef.current;
     if (last && listRef.current?.getState().data === last.data) {
       rememberTimelinePosition(last.threadKey, last.position, false);
@@ -1251,16 +1261,18 @@ const ConversationTimeline = memo(function ConversationTimeline({
   };
   const dispatchHistoryAutoLoadStable = useStableCallback(dispatchHistoryAutoLoad);
 
-  const rememberPositionFrameRef = useRef<number | null>(null);
-  const rememberPositionStable = useStableCallback((followingEnd: boolean) => {
-    rememberPosition(followingEnd);
-  });
+  const rememberPositionStable = useStableCallback(
+    (scheduledThreadKey: string, followingEnd: boolean) => {
+      if (scheduledThreadKey !== listIdentityKey) return;
+      rememberPosition(followingEnd);
+    },
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels any pending scroll-position measurement on unmount
   useEffect(
     () => () => {
-      if (rememberPositionFrameRef.current !== null) {
-        cancelAnimationFrame(rememberPositionFrameRef.current);
-        rememberPositionFrameRef.current = null;
+      if (rememberPositionPendingRef.current !== null) {
+        cancelAnimationFrame(rememberPositionPendingRef.current.frame);
+        rememberPositionPendingRef.current = null;
       }
     },
     [],
@@ -1274,11 +1286,21 @@ const ConversationTimeline = memo(function ConversationTimeline({
       onIsAtEndChange(isAtEnd);
     }
     const followingEnd = liveFollowEnabled && !anchoredEndSpace;
-    if (rememberPositionFrameRef.current === null) {
-      rememberPositionFrameRef.current = requestAnimationFrame(() => {
-        rememberPositionFrameRef.current = null;
-        rememberPositionStable(followingEnd);
+    const pending = rememberPositionPendingRef.current;
+    if (pending !== null) {
+      pending.threadKey = listIdentityKey;
+      pending.followingEnd = followingEnd;
+    } else {
+      const next = {
+        frame: 0,
+        threadKey: listIdentityKey,
+        followingEnd,
+      };
+      next.frame = requestAnimationFrame(() => {
+        rememberPositionPendingRef.current = null;
+        rememberPositionStable(next.threadKey, next.followingEnd);
       });
+      rememberPositionPendingRef.current = next;
     }
     scheduleMinimapRefresh();
     if (historyControls !== undefined || historyAutoLoadRef.current.phase !== "idle") {
@@ -1584,6 +1606,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     latestRunId: latestRun?.runId ?? null,
     liveAnswerPreview:
       isWorking && toolCallVisibility === "zen" ? liveAnswerPreview(timelineEntries) : null,
+    liveAnswerPreviewSource:
+      isWorking && toolCallVisibility === "zen" ? liveAnswerPreviewSource(timelineEntries) : null,
   };
   // Mounted in both the empty and filled timeline so a thread's first turn
   // starts from a baseline instead of a fresh, silent region.
