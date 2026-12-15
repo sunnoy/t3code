@@ -12,10 +12,10 @@ import {
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
- * The timeline with the streamed text. ChatView reads the thread through its quiet
- * atoms, which hold through text deltas; this reads the live turn items, so a
- * reasoning delta re-renders the timeline without re-rendering ChatView. Streamed
- * assistant text reaches only its own row, through useAssistantMessageText.
+ * The timeline with structural turn updates. ChatView reads the thread through its quiet
+ * atoms, which hold through text deltas; this reads timelineVisibleTurnItems, which also
+ * holds through streamed assistant and reasoning text so those chunks reach only their
+ * own rows (through useAssistantMessageText and useReasoningText).
  */
 export function ThreadTimeline({
   threadDetailRef,

@@ -30,6 +30,7 @@ import {
 import { claudeSkillInvocation, commandNotificationLabel } from "@t3tools/shared/toolActivity";
 import { msg, T, useGT, useMessages, Var, select, part } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useReasoningText } from "../../state/entities";
 import {
   workEntryDisplayIndicatesToolFailure,
   workEntrySignalsSevereFailure,
@@ -306,7 +307,11 @@ function ReasoningTraceEntry({
   );
   const fetchedItem = detail.data?.item;
   const fetchedReasoning = fetchedItem?.type === "reasoning" ? fetchedItem : null;
-  const text = fetchedReasoning !== null ? fetchedReasoning.text : (entry.detail ?? "");
+  const liveText = useReasoningText(
+    projected?.item.type === "reasoning" && projected.item.streaming ? ctx.threadRef : null,
+    projected?.item.id,
+  );
+  const text = fetchedReasoning !== null ? fetchedReasoning.text : (liveText ?? entry.detail ?? "");
   const pending = fetches && fetchedReasoning === null && detail.isPending;
   const unavailable = fetches && fetchedReasoning === null && detail.data?.item === null;
   const error = fetches && fetchedReasoning === null && !unavailable ? detail.error : null;
@@ -457,6 +462,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         : gt`Thought`
       : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
   const item = workEntry.projectedItem?.item;
+  const liveReasoningText = useReasoningText(
+    item?.type === "reasoning" && item.streaming ? ctx.threadRef : null,
+    item?.id,
+  );
+  const reasoningDetail = liveReasoningText ?? workEntry.detail;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
   // An opened edit row wraps a cut-off file name, since its panel no longer repeats the path.
   const opensFileName = expanded && item?.type === "file_change";
@@ -674,7 +684,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         ? canExpand
         : isReasoning
           ? Boolean(
-              workEntry.detail?.trim() || (item.type === "reasoning" && item.textOmitted === true),
+              reasoningDetail?.trim() || (item.type === "reasoning" && item.textOmitted === true),
             )
           : Boolean(viewedImage || workEntry.questionAnswer || inspectorHasDetail(item));
   const iconWrapperClass = cn(
@@ -777,7 +787,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               {isReasoning && !expanded ? (
                 <ChatMarkdown
                   inline
-                  text={sliceThoughtPreviewSource(workEntry.detail ?? previewText)}
+                  text={sliceThoughtPreviewSource(reasoningDetail ?? previewText)}
                   cwd={ctx.markdownCwd}
                   parseRawHtml={false}
                   extensions={
