@@ -130,7 +130,7 @@ export function ThreadPreviewCard({
       <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2">
         {loading ? (
           <div
-            className="space-y-2 py-1 motion-safe:animate-pulse"
+            className="space-y-2 py-1 motion-safe:animate-skeleton"
             aria-label={gt`Loading thread preview`}
           >
             <div className="h-3 w-3/4 rounded bg-muted" />

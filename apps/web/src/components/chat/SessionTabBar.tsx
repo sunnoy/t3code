@@ -85,7 +85,7 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
     };
     revealCurrent();
     const stopObserving = observeResize(el, revealCurrent);
-    el.addEventListener("scroll", update);
+    el.addEventListener("scroll", update, { passive: true });
     return () => {
       el.removeEventListener("scroll", update);
       stopObserving();
@@ -122,6 +122,18 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
   const finishDrag = () => {
     setDraggingKey(null);
     setDrop(null);
+  };
+  // Outside the map, so a tab switch re-renders only the two tabs whose props change.
+  const handleDragOverKey = (key: string | null, edge?: "before" | "after") => {
+    if (!draggingKey || key === draggingKey || !key || !edge) setDrop(null);
+    else
+      setDrop((current) =>
+        current?.key === key && current.edge === edge ? current : { key, edge },
+      );
+  };
+  const handleDropKey = (targetKey: string, edge: "before" | "after") => {
+    if (draggingKey) reorderTab(draggingKey, targetKey, edge);
+    finishDrag();
   };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keyboard shortcuts for switching session tabs
@@ -171,7 +183,8 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
       className="relative flex h-8 shrink-0 items-center border-b border-border/60 bg-background px-5 [-webkit-app-region:no-drag]"
     >
       {left ? (
-        <div className="absolute left-0">
+        // A mask on the scroller would put every running tab's spinner in a masked layer.
+        <div className="absolute left-0 z-10 flex h-full items-center bg-linear-to-r from-background from-60% to-transparent pe-3">
           <Button
             size="icon-micro"
             variant="ghost-muted"
@@ -191,8 +204,6 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
           className={cn(
             "flex h-full items-center gap-0.5 overflow-x-auto overflow-y-hidden overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
             "[&>[aria-selected=false]:not(:hover)+[aria-selected=false]:not(:hover)]:before:block",
-            left && "mask-l-from-98%",
-            right && "mask-r-from-98%",
           )}
         >
           {tabs.map((entry, index) => {
@@ -216,14 +227,8 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
                 onClose={handleClose}
                 onAutoPrune={removeTab}
                 onDragStartKey={setDraggingKey}
-                onDragOverKey={(key, edge) => {
-                  if (!draggingKey || key === draggingKey || !key || !edge) setDrop(null);
-                  else if (drop?.key !== key || drop.edge !== edge) setDrop({ key, edge });
-                }}
-                onDropKey={(targetKey, edge) => {
-                  if (draggingKey) reorderTab(draggingKey, targetKey, edge);
-                  finishDrag();
-                }}
+                onDragOverKey={handleDragOverKey}
+                onDropKey={handleDropKey}
                 onDragEnd={finishDrag}
               />
             );
@@ -231,7 +236,7 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
         </div>
       </TooltipScrollDismissArea>
       {right ? (
-        <div className="absolute right-0">
+        <div className="absolute right-0 z-10 flex h-full items-center bg-linear-to-l from-background from-60% to-transparent ps-3">
           <Button
             size="icon-micro"
             variant="ghost-muted"
