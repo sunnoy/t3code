@@ -830,12 +830,13 @@ function SidebarContent({
       {fixedHeader ? <div className="w-full shrink-0">{fixedHeader}</div> : null}
       <ScrollArea
         hideScrollbars
-        scrollFade
+        // Avoid full-viewport scrollFade mask-image over the sidebar's running indicators.
+        scrollFade={false}
         scrollFadePadding={false}
         // Rows provide keyboard access; exclude the viewport from tab order to flatten VoiceOver's WebKit
         // interaction boundary.
         viewportTabIndex={-1}
-        className="h-auto min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:[--fade-size:0.75rem]"
+        className="h-auto min-h-0 flex-1"
       >
         {/* overflow-x-clip: touch hit areas (Button's 44px ::after) at the right edge must not give the list a sideways scroll. */}
         <div

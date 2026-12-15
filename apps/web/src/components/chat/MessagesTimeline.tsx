@@ -255,10 +255,9 @@ const TIMELINE_MAINTAIN_SCROLL_AT_END = {
 } as const satisfies MaintainScrollAtEndOptions;
 const EMPTY_RUN_IDS: ReadonlySet<RunId> = new Set();
 const EMPTY_TIMELINE_ENTRIES: ReadonlyArray<TimelineEntry> = [];
-const TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH = {
-  ...TIMELINE_MAINTAIN_SCROLL_AT_END,
-  animated: true,
-} as const satisfies MaintainScrollAtEndOptions;
+// Avoid smooth multi-frame scroll animations during streaming: each grown line would drive
+// repeated onScroll callbacks and layout reads over the HiDPI timeline.
+const TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH = TIMELINE_MAINTAIN_SCROLL_AT_END;
 
 const CITED_HISTORY_LOADING: CitedHistory = { _tag: "loading" };
 
@@ -1252,11 +1251,34 @@ const ConversationTimeline = memo(function ConversationTimeline({
   };
   const dispatchHistoryAutoLoadStable = useStableCallback(dispatchHistoryAutoLoad);
 
+  const rememberPositionFrameRef = useRef<number | null>(null);
+  const rememberPositionStable = useStableCallback((followingEnd: boolean) => {
+    rememberPosition(followingEnd);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels any pending scroll-position measurement on unmount
+  useEffect(
+    () => () => {
+      if (rememberPositionFrameRef.current !== null) {
+        cancelAnimationFrame(rememberPositionFrameRef.current);
+        rememberPositionFrameRef.current = null;
+      }
+    },
+    [],
+  );
+
   const handleScroll = () => {
-    if (restoringThreadPosition || listRef.current?.getState?.().data !== rows) return;
-    const isAtEnd = rememberPosition(liveFollowEnabled && !anchoredEndSpace);
+    const state = listRef.current?.getState?.();
+    if (restoringThreadPosition || state?.data !== rows) return;
+    const isAtEnd = resolveTimelineIsAtEnd(state);
     if (isAtEnd !== undefined && !citationPositioning) {
       onIsAtEndChange(isAtEnd);
+    }
+    const followingEnd = liveFollowEnabled && !anchoredEndSpace;
+    if (rememberPositionFrameRef.current === null) {
+      rememberPositionFrameRef.current = requestAnimationFrame(() => {
+        rememberPositionFrameRef.current = null;
+        rememberPositionStable(followingEnd);
+      });
     }
     scheduleMinimapRefresh();
     if (historyControls !== undefined || historyAutoLoadRef.current.phase !== "idle") {
@@ -1913,6 +1935,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   ? { onAskInSideChat: onAskAssistantTextInSideChat }
                   : {})}
                 {...(readFromHere ? { readFromHere } : {})}
+              />
+            ) : null}
+            {topFadeEnabled ? (
+              // Fade the top edge with a lightweight strip instead of masking the entire scroll canvas.
+              <div
+                aria-hidden
+                className="pointer-events-none absolute start-0 end-(--app-scrollbar-width) top-0 z-10 h-(--workspace-titlebar-scroll-fade-height) bg-linear-to-b from-background to-transparent"
               />
             ) : null}
             <LegendList<MessagesTimelineRow>
