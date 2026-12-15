@@ -270,6 +270,76 @@ describe("timelineVisibleTurnItemsAtom", () => {
     registry.dispose();
   });
 
+  it("holds through streamed reasoning text while reasoningTextAtom reads its own text", () => {
+    const reasoning: OrchestrationV2TurnItem = {
+      id: TurnItemId.make("item-reasoning"),
+      threadId: v2ThreadId,
+      runId: RunId.make("run-1"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "running",
+      title: null,
+      startedAt: v2Now,
+      completedAt: null,
+      updatedAt: v2Now,
+      type: "reasoning",
+      text: "",
+      streaming: true,
+    };
+    const stateAtom = Atom.make(
+      AsyncResult.success({
+        ...EMPTY_ENVIRONMENT_THREAD_STATE,
+        data: Option.some<OrchestrationV2ThreadProjection>(withItem(reasoning)),
+      }),
+    );
+    const details = createEnvironmentThreadDetailAtoms(() => stateAtom);
+    const timelineAtom = details.isolatedTimelineVisibleTurnItemsAtom(ref);
+    const reasoningTextAtom = details.reasoningTextAtom(ref, reasoning.id);
+    const registry = AtomRegistry.make();
+    registry.mount(timelineAtom);
+    registry.mount(reasoningTextAtom);
+    const push = (item: OrchestrationV2TurnItem) =>
+      registry.set(
+        stateAtom,
+        AsyncResult.success({
+          ...EMPTY_ENVIRONMENT_THREAD_STATE,
+          data: Option.some(withItem(item, later)),
+        }),
+      );
+
+    const blank = registry.get(timelineAtom);
+    push({ ...reasoning, text: "   ", updatedAt: later });
+    expect(registry.get(timelineAtom)).toBe(blank);
+
+    push({ ...reasoning, text: "Step 1", updatedAt: later });
+    const firstVisible = registry.get(timelineAtom);
+    expect(firstVisible).not.toBe(blank);
+    expect(firstVisible[0]?.item).toMatchObject({ text: "Step 1", streaming: true });
+    expect(registry.get(reasoningTextAtom)).toBe("Step 1");
+
+    push({ ...reasoning, text: "Step 1: inspect timeline", updatedAt: later });
+    expect(registry.get(timelineAtom)).toBe(firstVisible);
+    expect(registry.get(reasoningTextAtom)).toBe("Step 1: inspect timeline");
+
+    push({
+      ...reasoning,
+      text: "Step 1: inspect timeline",
+      streaming: false,
+      status: "completed",
+      updatedAt: later,
+    });
+    expect(registry.get(timelineAtom)).not.toBe(firstVisible);
+    expect(registry.get(timelineAtom)[0]?.item).toMatchObject({
+      text: "Step 1: inspect timeline",
+      streaming: false,
+    });
+    registry.dispose();
+  });
+
   it("follows a streaming reply's first visible text", () => {
     const stateAtom = Atom.make(
       AsyncResult.success({

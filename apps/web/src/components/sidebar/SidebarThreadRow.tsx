@@ -393,7 +393,6 @@ function SidebarThreadTooltip({
               {environmentLabel}
             </div>
           </div>
-        </div>
       ) : null}
       {terminalStatus ? (
         <div className="flex min-w-0 items-center gap-2">

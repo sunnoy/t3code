@@ -334,7 +334,7 @@ export function resolveTelemetryStatus(_input: {
 
 export const isRelayTracingEnabled = (
   _env: Readonly<Record<string, string | undefined>>,
-  _telemetry?: Omit<Parameters<typeof resolveTelemetryStatus>[0], "env">>,
+  _telemetry?: Omit<Parameters<typeof resolveTelemetryStatus>[0], "env">,
 ) => false;
 
 export type SignalName = "traces" | "metrics" | "logs";

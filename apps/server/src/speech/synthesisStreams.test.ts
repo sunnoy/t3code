@@ -36,7 +36,6 @@ const withSource = (
     Layer.provide(Layer.mock(SpeechAligner.SpeechAligner)(aligner)),
     Layer.provide(NodeCrypto.layerSecureRandom),
   );
-};
 
 const audio = (stream: Stream.Stream<Uint8Array> | undefined) =>
   Stream.runCollect(stream ?? Stream.die("expired")).pipe(

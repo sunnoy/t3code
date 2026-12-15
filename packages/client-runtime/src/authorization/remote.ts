@@ -219,7 +219,7 @@ export const resolveDirectBearerWebSocketConnection = Effect.fn(
   return {
     socketUrl: url.toString(),
     socketHeaders: { authorization: `Bearer ${input.bearerToken}` },
-  });
+  };
 });
 
 export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
