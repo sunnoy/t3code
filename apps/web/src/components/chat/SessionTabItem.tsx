@@ -31,6 +31,8 @@ import { SidebarProviderStack, type SidebarProviderEntry } from "../sidebar/Side
 import { useThreadIntentPrefetch } from "../sidebar/useThreadIntentPrefetch";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
+const TAB_INTENT_PREFETCH_DELAY_MS = 80;
+
 type TabContextMenuAction =
   | "keep"
   | "close"
@@ -82,7 +84,7 @@ export const SessionTabItem = memo(function SessionTabItem({
   const shellStatus = useEnvironmentShellStatus(threadRef.environmentId);
   const environmentUnreachable = useAtomValue(environmentUnreachableAtom(threadRef.environmentId));
   const project = useProject(shell ? scopeProjectRef(shell.environmentId, shell.projectId) : null);
-  const intentPrefetch = useThreadIntentPrefetch(threadRef);
+  const intentPrefetch = useThreadIntentPrefetch(threadRef, TAB_INTENT_PREFETCH_DELAY_MS);
 
   // The shell can lag thread creation or omit a thread after reconnect. As on the
   // thread route, only a confirmed deletion or explicit archive/settle removes the tab.

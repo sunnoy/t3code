@@ -21,7 +21,7 @@ import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
-import { useReasoningText } from "../../state/entities";
+import { useAssistantMessageText, useReasoningText } from "../../state/entities";
 import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { escapeAsterisksOutsideMath } from "~/markdown/wordsHast";
@@ -507,9 +507,23 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
     isCompacting,
     isPreparingWorktree,
     liveAnswerPreview,
+    liveAnswerPreviewSource,
     providerStartingLabel,
     providerStarting,
   } = use(TimelineRowActivityCtx);
+  const liveAssistantPreviewText = useAssistantMessageText(
+    liveAnswerPreviewSource?.kind === "assistant_message" ? ctx.threadRef : null,
+    liveAnswerPreviewSource?.itemId,
+  );
+  const liveReasoningPreviewText = useReasoningText(
+    liveAnswerPreviewSource?.kind === "reasoning" ? ctx.threadRef : null,
+    liveAnswerPreviewSource?.itemId,
+  );
+  const streamedPreviewText = liveAssistantPreviewText ?? liveReasoningPreviewText;
+  const resolvedLiveAnswerPreview =
+    streamedPreviewText !== null
+      ? liveThoughtLine(streamedPreviewText) || liveAnswerPreview
+      : liveAnswerPreview;
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
@@ -518,7 +532,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
       label={
         (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
         row.label ??
-        liveAnswerPreview ??
+        resolvedLiveAnswerPreview ??
         gt`Thinking`
       }
       iconName="brain"
