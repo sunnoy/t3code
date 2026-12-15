@@ -29,7 +29,9 @@ function stripWrapperTags(raw: string): string {
 }
 
 export function cleanPreviewText(raw: string, maxChars: number): string {
+  // Only the head is shown, so keep long pastes and streamed replies out of the passes below.
   const cleaned = stripWrapperTags(raw)
+    .slice(0, maxChars * 8)
     .replace(/```[^\n]*\n([\s\S]*?)```/g, (_match, inner: string) => {
       const line = inner
         .split("\n")

@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import * as Option from "effect/Option";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { msg, T, useGT } from "gt-react";
 import { FolderIcon, XIcon } from "lucide-react";
@@ -20,7 +19,8 @@ import { isSessionTabAutoPruned, useSessionTabsStore } from "~/sessionTabsStore"
 import { useAnyEnvironmentHiding, useProject, useQuietThreadShell } from "~/state/entities";
 import { environmentUnreachableAtom } from "~/state/presentation";
 import { useEnvironmentShellStatus } from "~/state/shell";
-import { useEnvironmentThread } from "~/state/threads";
+import { useEnvironmentQuery } from "~/state/query";
+import { threadFamilies } from "~/state/threads";
 import { isThreadRouteSnapshotAuthoritative } from "~/threadRoutes";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { ThreadHoverCardTrigger } from "../ThreadHoverCard";
@@ -89,15 +89,15 @@ export const SessionTabItem = memo(function SessionTabItem({
   const live = isThreadRouteSnapshotAuthoritative(shellStatus) && !environmentUnreachable;
   const hiding = useAnyEnvironmentHiding();
   const checkMissing = !shell && live && !hiding;
-  const detail = useEnvironmentThread(
-    checkMissing ? threadRef.environmentId : null,
-    checkMissing ? threadRef.threadId : null,
+  // The shell leaves out older settled threads. One family read carries their row without
+  // subscribing to the whole conversation; a read without the thread means it is gone.
+  const family = useEnvironmentQuery(
+    checkMissing ? threadFamilies.familyAtom(threadRef.environmentId, threadRef.threadId) : null,
   );
-  const unlisted = Option.getOrNull(detail.data)?.thread;
+  const unlisted = family.data?.threads.find((row) => row.id === threadRef.threadId) ?? null;
   const shouldPrune = shell
     ? live && isSessionTabAutoPruned(shell)
-    : detail.status === "deleted" ||
-      (detail.status === "live" && unlisted != null && isSessionTabAutoPruned(unlisted));
+    : family.data !== null && (unlisted === null || isSessionTabAutoPruned(unlisted));
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- auto-prunes archived, settled, or server-deleted sessions from the tab bar
   useEffect(() => {
@@ -116,7 +116,7 @@ export const SessionTabItem = memo(function SessionTabItem({
   const title =
     shell?.title?.trim() ||
     unlisted?.title?.trim() ||
-    (environmentUnreachable || hiding || Option.isSome(detail.error) ? (
+    (environmentUnreachable || hiding || family.error !== null ? (
       <T>Thread unavailable</T>
     ) : (
       gt`Loading…`
