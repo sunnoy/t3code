@@ -227,8 +227,8 @@ function sameVisibleTurnItemStructure(before: VisibleTurnItem, after: VisibleTur
   );
 }
 
-/** Whether `next` only streams more text into assistant messages that were already streaming. */
-function sameApartFromStreamedAssistantText(
+/** Whether `next` only streams more text into assistant or reasoning items that were already streaming. */
+function sameApartFromStreamedText(
   previous: OrchestrationV2ThreadProjection["visibleTurnItems"],
   next: OrchestrationV2ThreadProjection["visibleTurnItems"],
 ): boolean {
@@ -237,11 +237,11 @@ function sameApartFromStreamedAssistantText(
     next,
     (before, after) =>
       before === after ||
-      (before.item.type === "assistant_message" &&
+      ((before.item.type === "assistant_message" || before.item.type === "reasoning") &&
+        before.item.type === after.item.type &&
         before.item.streaming &&
-        after.item.type === "assistant_message" &&
         after.item.streaming &&
-        // An empty message can be absent from the feed until its first visible text.
+        // An empty message or thought can be absent from the feed until its first visible text.
         (before.item.text.trim().length === 0) === (after.item.text.trim().length === 0) &&
         sameVisibleTurnItemStructure(before, after)),
   );
@@ -394,13 +394,13 @@ export function createEnvironmentThreadDetailAtoms<E>(
     );
   });
 
-  // Holds while only streamed assistant text moves, so the timeline re-renders on structure;
-  // each streaming message reads its text through assistantMessageTextAtom.
+  // Holds while only streamed assistant or reasoning text moves, so the timeline re-renders on
+  // structure; each streaming row reads its text through assistantMessageTextAtom / reasoningTextAtom.
   const timelineVisibleTurnItemsAtomFamily = Atom.family((key: string) => {
     let previous = EMPTY_VISIBLE_TURN_ITEMS;
     return Atom.make((get) => {
       const next = get(visibleTurnItemsAtomFamily(key));
-      if (!sameApartFromStreamedAssistantText(previous, next)) previous = next;
+      if (!sameApartFromStreamedText(previous, next)) previous = next;
       return previous;
     }).pipe(
       Atom.setIdleTTL(0),
@@ -413,11 +413,23 @@ export function createEnvironmentThreadDetailAtoms<E>(
     const thread = key.slice(0, separator);
     const itemId = key.slice(separator + 1);
     return Atom.make((get) => {
-      const item = get(visibleTurnItemsAtomFamily(thread)).find(
+      const item = get(visibleTurnItemsAtomFamily(thread)).findLast(
         (visibleItem) => visibleItem.item.id === itemId,
       )?.item;
       return item?.type === "assistant_message" ? item.text : null;
     }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-assistant-message-text:${key}`));
+  });
+
+  const reasoningTextAtomFamily = Atom.family((key: string) => {
+    const separator = key.lastIndexOf("\u0000");
+    const thread = key.slice(0, separator);
+    const itemId = key.slice(separator + 1);
+    return Atom.make((get) => {
+      const item = get(visibleTurnItemsAtomFamily(thread)).findLast(
+        (visibleItem) => visibleItem.item.id === itemId,
+      )?.item;
+      return item?.type === "reasoning" ? item.text : null;
+    }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-reasoning-text:${key}`));
   });
 
   const queueWorkflowAtomFamily = Atom.family((key: string) => {
@@ -680,6 +692,8 @@ export function createEnvironmentThreadDetailAtoms<E>(
       timelineVisibleTurnItemsAtomFamily(threadKey(ref)),
     assistantMessageTextAtom: (ref: ScopedThreadRef, itemId: string) =>
       assistantMessageTextAtomFamily(`${threadKey(ref)}\u0000${itemId}`),
+    reasoningTextAtom: (ref: ScopedThreadRef, itemId: string) =>
+      reasoningTextAtomFamily(`${threadKey(ref)}\u0000${itemId}`),
     statusAtom: (ref: ScopedThreadRef) => statusAtomFamily(threadKey(ref)),
     sequenceAtom: (ref: ScopedThreadRef) => sequenceAtomFamily(threadKey(ref)),
     errorAtom: (ref: ScopedThreadRef) => errorAtomFamily(threadKey(ref)),

@@ -254,7 +254,7 @@ export function useThreadVisibleTurnItems(
   );
 }
 
-/** Visible turn items held through streamed assistant text; see useAssistantMessageText. */
+/** Visible turn items held through streamed assistant and reasoning text; see useAssistantMessageText and useReasoningText. */
 export function useTimelineVisibleTurnItems(
   ref: ScopedThreadRef | null,
 ): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
@@ -274,6 +274,18 @@ export function useAssistantMessageText(
     ref === null || itemId === undefined
       ? EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM
       : environmentThreadDetails.assistantMessageTextAtom(ref, itemId),
+  );
+}
+
+/** One reasoning item's live text, or null when the thread does not hold the item. */
+export function useReasoningText(
+  ref: ScopedThreadRef | null,
+  itemId: string | undefined,
+): string | null {
+  return useAtomValue(
+    ref === null || itemId === undefined
+      ? EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM
+      : environmentThreadDetails.reasoningTextAtom(ref, itemId),
   );
 }
 
