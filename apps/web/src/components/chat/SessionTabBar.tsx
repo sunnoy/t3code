@@ -14,6 +14,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from "react";
 
+import { deferBackgroundCacheWrites } from "~/connection/cacheWriteDeferral";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -44,6 +45,39 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
+function schedulePostPaint(run: () => void): () => void {
+  let cancelled = false;
+  let frameId: number | null = null;
+  let timerId: ReturnType<typeof globalThis.setTimeout> | null = null;
+  const dispatch = () => {
+    timerId = null;
+    if (cancelled) return;
+    run();
+  };
+  if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+    // rAF fires before paint; yielding to a macrotask inside rAF lets the browser
+    // paint the optimistic active-tab highlight before TanStack Router swaps ChatView.
+    frameId = window.requestAnimationFrame(() => {
+      frameId = null;
+      if (cancelled) return;
+      timerId = globalThis.setTimeout(dispatch, 0);
+    });
+  } else {
+    timerId = globalThis.setTimeout(dispatch, 0);
+  }
+  return () => {
+    cancelled = true;
+    if (frameId !== null && typeof window !== "undefined") {
+      window.cancelAnimationFrame(frameId);
+      frameId = null;
+    }
+    if (timerId !== null) {
+      globalThis.clearTimeout(timerId);
+      timerId = null;
+    }
+  };
+}
+
 export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: SessionTabBarProps) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -68,6 +102,8 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
     toKey: string;
   } | null>(null);
   const navSeqRef = useRef(0);
+  const inFlightNavSeqRef = useRef<number | null>(null);
+  const pendingNavCancelRef = useRef<(() => void) | null>(null);
   const recentTabKeysRef = useRef<string[]>([]);
   const retainedCachesRef = useRef<Map<string, () => void>>(new Map());
 
@@ -116,18 +152,21 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
     }
   }, [tabs, activeTabKey]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases retained resume-cache mounts when the tab bar unmounts
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases retained resume-cache mounts and cancels any scheduled navigation when the tab bar unmounts
   useEffect(
     () => () => {
+      pendingNavCancelRef.current?.();
+      pendingNavCancelRef.current = null;
       for (const release of retainedCachesRef.current.values()) release();
       retainedCachesRef.current.clear();
     },
     [],
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounces localStorage persistence so rapid tab switches avoid synchronous JSON serialization, while flushing on pagehide
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- defers heavy IndexedDB cache writes across route switches and debounces localStorage persistence while flushing on pagehide
   useEffect(() => {
     if (!activeTabKey) return;
+    deferBackgroundCacheWrites();
     let flushed = false;
     const flush = () => {
       if (flushed) return;
@@ -181,22 +220,48 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
     if (el) el.scrollBy({ left: direction * el.clientWidth * 0.75 });
   };
 
-  // Stable callbacks keep memoized SessionTabItem rows from re-rendering across tab switches.
-  const handleSelect = useStableCallback((ref: ScopedThreadRef) => {
+  const cancelScheduledNavigation = () => {
+    const cancel = pendingNavCancelRef.current;
+    if (cancel !== null) {
+      pendingNavCancelRef.current = null;
+      cancel();
+    }
+  };
+
+  const scheduleNavigation = (ref: ScopedThreadRef) => {
     const targetKey = scopedThreadKey(ref);
-    if (targetKey === activeKey && pendingSwitch === null) {
+    deferBackgroundCacheWrites();
+    cancelScheduledNavigation();
+    if (targetKey === activeKey && inFlightNavSeqRef.current === null) {
+      navSeqRef.current += 1;
+      setPendingSwitch(null);
       return;
     }
     const seq = ++navSeqRef.current;
     setPendingSwitch({ seq, fromKey: activeKey, toKey: targetKey });
-    startTransition(() => {
-      void navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(ref),
-      }).finally(() => {
-        if (navSeqRef.current === seq) setPendingSwitch(null);
+    pendingNavCancelRef.current = schedulePostPaint(() => {
+      pendingNavCancelRef.current = null;
+      if (navSeqRef.current !== seq) return;
+      inFlightNavSeqRef.current = seq;
+      startTransition(() => {
+        void navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(ref),
+        }).finally(() => {
+          if (inFlightNavSeqRef.current === seq) inFlightNavSeqRef.current = null;
+          if (navSeqRef.current === seq) setPendingSwitch(null);
+        });
       });
     });
+  };
+
+  // Stable callbacks keep memoized SessionTabItem rows from re-rendering across tab switches.
+  const handleSelect = useStableCallback((ref: ScopedThreadRef) => {
+    const targetKey = scopedThreadKey(ref);
+    if (targetKey === activeKey && pendingSwitch === null && inFlightNavSeqRef.current === null) {
+      return;
+    }
+    scheduleNavigation(ref);
   });
 
   const handleClose = useStableCallback((ref: ScopedThreadRef, _wasActive: boolean) => {
@@ -206,6 +271,7 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
     const wasActualActive = targetKey === activeKey;
     const wasPendingTarget = pendingSwitch?.toKey === targetKey;
     if (wasPendingTarget) {
+      cancelScheduledNavigation();
       navSeqRef.current += 1;
       setPendingSwitch(null);
     }
@@ -214,16 +280,7 @@ export const SessionTabBar = memo(function SessionTabBar({ activeThreadRef }: Se
     const remaining = currentTabs.filter((entry) => scopedThreadKey(entry.threadRef) !== targetKey);
     const next = remaining[idx] ?? remaining[idx - 1];
     if (next) {
-      const seq = ++navSeqRef.current;
-      setPendingSwitch({ seq, fromKey: activeKey, toKey: scopedThreadKey(next.threadRef) });
-      startTransition(() => {
-        void navigate({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(next.threadRef),
-        }).finally(() => {
-          if (navSeqRef.current === seq) setPendingSwitch(null);
-        });
-      });
+      scheduleNavigation(next.threadRef);
     }
   });
 
