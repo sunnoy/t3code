@@ -13,7 +13,7 @@ const RELEASE_DELAY_MS = 1_000;
  * renders the timeline in its first frame instead of an empty one. The opened thread holds its own
  * subscription, so the row lets go soon after the pointer leaves.
  */
-export function useThreadIntentPrefetch(threadRef: ScopedThreadRef) {
+export function useThreadIntentPrefetch(threadRef: ScopedThreadRef, delayMs = INTENT_DELAY_MS) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const release = useRef<(() => void) | null>(null);
   const stop = () => {
@@ -41,7 +41,7 @@ export function useThreadIntentPrefetch(threadRef: ScopedThreadRef) {
     onPointerEnter: (event: React.PointerEvent) => {
       if (event.pointerType !== "mouse") return;
       clearTimeout(timer.current);
-      timer.current = setTimeout(start, release.current === null ? INTENT_DELAY_MS : 0);
+      timer.current = setTimeout(start, release.current === null ? delayMs : 0);
     },
     onPointerLeave: () => {
       clearTimeout(timer.current);
