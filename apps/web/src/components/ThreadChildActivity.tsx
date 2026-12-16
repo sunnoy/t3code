@@ -14,7 +14,11 @@ import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 
 import { openSideThread } from "~/lib/sideChatPane";
 import { cn, isMacPlatform } from "~/lib/utils";
-import { useRightPanelStore } from "~/rightPanelStore";
+import {
+  rightPanelHostRef,
+  selectActiveRightPanelSurface,
+  useRightPanelStore,
+} from "~/rightPanelStore";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
@@ -130,7 +134,8 @@ export function ChildActivityList(props: {
 /**
  * A thread's subagents or side chats on its sidebar row or session tab. A click opens them: the
  * subagents panel, or the side chat that most needs attention, beside the thread or in its place
- * as the side-thread setting and modifier keys say.
+ * as the side-thread setting and modifier keys say. While the thread is on screen with what the
+ * badge opens showing in its panel, a click closes the panel instead.
  */
 export function ChildActivityBadge(props: {
   readonly kind: ChildActivityKind;
@@ -149,12 +154,28 @@ export function ChildActivityBadge(props: {
   const runningCount = runningOf(props.kind, group, props.runningSubagents);
   const label = useBadgeLabel(props.kind, group, runningCount);
   const badge = badgeOf(group, runningCount);
+  // Off screen the thread's panel is hidden anyway, so a click always opens.
+  const expanded = useRightPanelStore((state) => {
+    if (!props.isCurrent) return false;
+    const shown = selectActiveRightPanelSurface(
+      state.byThreadKey,
+      rightPanelHostRef(props.threadRef),
+    );
+    if (shown === null) return false;
+    return props.kind === "subagents"
+      ? shown.kind === "subagents"
+      : shown.kind === "thread" && group.items.some((item) => item.threadId === shown.threadId);
+  });
   if (!isShown(badge, props.variant)) return null;
   const Icon = props.kind === "subagents" ? BotIcon : MessagesSquareIcon;
 
   const open = (event: ReactMouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
+    if (expanded) {
+      useRightPanelStore.getState().close(props.threadRef);
+      return;
+    }
     const target = group.items[0];
     if (props.kind === "subagents" || target === undefined) {
       useRightPanelStore.getState().open(props.threadRef, "subagents");
@@ -175,6 +196,7 @@ export function ChildActivityBadge(props: {
     <button
       type="button"
       aria-label={label}
+      aria-expanded={expanded}
       data-child-activity={props.kind}
       data-state={badge.state}
       className={cn(
