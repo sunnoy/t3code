@@ -3211,6 +3211,9 @@ export function threadRowItemNode(
           <Text className={cn("font-mono text-xs", tone.text)}>{content.subagents}</Text>
         </View>
       ) : null;
+    // Mobile shows side chats in the thread's app-bar menu instead.
+    case "sideChats":
+      return null;
     case "time":
       return content.timeLabel ? (
         <Text className={cn("text-xs tabular-nums", tone.time)}>{content.timeLabel}</Text>

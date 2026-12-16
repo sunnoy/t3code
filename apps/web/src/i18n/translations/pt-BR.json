@@ -24193,6 +24193,22 @@
   "932382623564401f": "Cole a URL completa do pull request; esta thread não tem repositório para resolver o número.",
   "93259773fdc92700": "Workflows aprovados",
   "932e49c46f8e0f81": "Fontes separadas",
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " chat paralelo em execução"
+        ],
+        "other": [
+          0,
+          " chats paralelos em execução"
+        ]
+      }
+    ]
+  ],
   "93365ba81f028fa8": "Atalho de captura",
   "933754876d6ccd32": "Parar",
   "933e1fd1e99baa07": "Falha ao copiar o diagnóstico da conexão para a área de transferência.",
@@ -28764,6 +28780,22 @@
     ". Mostrar detalhes"
   ],
   "ad797bc56094cf47": "Restaurar visualização 3D",
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " chat paralelo"
+        ],
+        "other": [
+          0,
+          " chats paralelos"
+        ]
+      }
+    ]
+  ],
   "ad7ed8b0d622f0f2": "Direcionou o turno ativo",
   "ad7f012e7aa29f5f": [
     "Esta conexão não pode alterar as configurações em ",

@@ -24242,6 +24242,22 @@
   "932382623564401f": "Paste the full pull request URL; this thread has no repository to resolve the number against.",
   "93259773fdc92700": "Workflows approved",
   "932e49c46f8e0f81": "Separate fonts",
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " side chat running"
+        ],
+        "other": [
+          0,
+          " side chats running"
+        ]
+      }
+    ]
+  ],
   "93365ba81f028fa8": "Capture shortcut",
   "933754876d6ccd32": "Stop",
   "933e1fd1e99baa07": "Failed to copy connection diagnostics to the clipboard.",
@@ -28830,6 +28846,22 @@
     ". Show details"
   ],
   "ad797bc56094cf47": "Restore 3D view",
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " side chat"
+        ],
+        "other": [
+          0,
+          " side chats"
+        ]
+      }
+    ]
+  ],
   "ad7ed8b0d622f0f2": "Steered the active turn",
   "ad7f012e7aa29f5f": [
     "This connection cannot change settings on ",

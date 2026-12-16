@@ -24165,6 +24165,22 @@
   "932382623564401f": "Klistra in hela pull request-URL:en; den här tråden har inget repo att slå upp numret i.",
   "93259773fdc92700": "Arbetsflöden godkända",
   "932e49c46f8e0f81": "Separata teckensnitt",
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " sidochatt körs"
+        ],
+        "other": [
+          0,
+          " sidochattar körs"
+        ]
+      }
+    ]
+  ],
   "93365ba81f028fa8": "Kortkommando för fångst",
   "933754876d6ccd32": "Stoppa",
   "933e1fd1e99baa07": "Kunde inte kopiera anslutningsdiagnostiken till urklipp.",
@@ -28717,6 +28733,22 @@
     ". Visa detaljer"
   ],
   "ad797bc56094cf47": "Återställ 3D-vy",
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " sidochatt"
+        ],
+        "other": [
+          0,
+          " sidochattar"
+        ]
+      }
+    ]
+  ],
   "ad7ed8b0d622f0f2": "Styrde om den aktiva omgången",
   "ad7f012e7aa29f5f": [
     "Den här anslutningen kan inte ändra inställningar på ",

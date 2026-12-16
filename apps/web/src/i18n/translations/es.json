@@ -24215,6 +24215,22 @@
   "932382623564401f": "Pega la URL completa de la pull request; este hilo no tiene ningún repositorio con el que resolver el número.",
   "93259773fdc92700": "Flujos de trabajo aprobados",
   "932e49c46f8e0f81": "Fuentes separadas",
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " chat lateral en curso"
+        ],
+        "other": [
+          0,
+          " chats laterales en curso"
+        ]
+      }
+    ]
+  ],
   "93365ba81f028fa8": "Atajo de captura",
   "933754876d6ccd32": "Detener",
   "933e1fd1e99baa07": "No se pudo copiar el diagnóstico de la conexión al portapapeles.",
@@ -28794,6 +28810,22 @@
     ". Mostrar detalles"
   ],
   "ad797bc56094cf47": "Restaurar vista 3D",
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " chat lateral"
+        ],
+        "other": [
+          0,
+          " chats laterales"
+        ]
+      }
+    ]
+  ],
   "ad7ed8b0d622f0f2": "Redirigió el turno activo",
   "ad7f012e7aa29f5f": [
     "Esta conexión no puede cambiar los ajustes de ",

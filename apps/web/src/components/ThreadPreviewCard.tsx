@@ -6,11 +6,12 @@ import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { useThreadProjection, useThreadStatus, useThreadVisibleTurnItems } from "~/state/entities";
-import { environmentThreadStateAtom } from "~/state/threads";
+import { environmentThreadStateAtom, useThreadChildActivity } from "~/state/threads";
 import { textDirection } from "~/textDirection";
 import type { SidebarThreadSummary } from "~/types";
 import { useUiStateStore } from "~/uiStateStore";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
+import { ChildActivityList } from "./ThreadChildActivity";
 import { resolveThreadLastVisitedAt, resolveThreadStatusPill } from "./Sidebar.logic";
 import { ThreadStatusGlyph } from "./ThreadStatusGlyph";
 import { extractLatestTurnPreview } from "./threadPreviewSnippet.logic";
@@ -58,6 +59,7 @@ export function ThreadPreviewCard({
   const detail = useThreadProjection(ref);
   const status = useThreadStatus(ref);
   const pill = useSessionStatus(thread);
+  const childActivity = useThreadChildActivity(ref);
   const preview = extractLatestTurnPreview(items, detail?.projection.messages ?? []);
   const loading = items.length === 0 && (status === "empty" || status === "synchronizing");
   const hasUser = preview.userText !== null || preview.userAttachmentCount > 0;
@@ -180,6 +182,13 @@ export function ThreadPreviewCard({
             );
           })}
         </div>
+      ) : null}
+      {childActivity.subagents.items.length > 0 || childActivity.sideChats.items.length > 0 ? (
+        <ChildActivityList
+          subagents={childActivity.subagents}
+          sideChats={childActivity.sideChats}
+          className="border-t border-border/60 pt-2 text-2xs text-muted-foreground"
+        />
       ) : null}
       {children ? (
         <div className="grid gap-1 text-2xs text-muted-foreground empty:hidden">{children}</div>

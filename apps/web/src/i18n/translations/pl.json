@@ -28483,6 +28483,30 @@
   "932382623564401f": "Wklej pełny adres URL pull requesta; ten wątek nie ma repozytorium, względem którego można rozpoznać numer.",
   "93259773fdc92700": "Zatwierdzono przepływy pracy",
   "932e49c46f8e0f81": "Osobne czcionki",
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          0,
+          " czaty boczne działają"
+        ],
+        "many": [
+          0,
+          " czatów bocznych działa"
+        ],
+        "one": [
+          0,
+          " czat boczny działa"
+        ],
+        "other": [
+          0,
+          " czatu bocznego działa"
+        ]
+      }
+    ]
+  ],
   "93365ba81f028fa8": "Skrót przechwytywania",
   "933754876d6ccd32": "Zatrzymaj",
   "933e1fd1e99baa07": "Nie udało się skopiować diagnostyki połączenia do schowka.",
@@ -33893,6 +33917,30 @@
     ". Pokaż szczegóły"
   ],
   "ad797bc56094cf47": "Przywróć widok 3D",
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          0,
+          " czaty boczne"
+        ],
+        "many": [
+          0,
+          " czatów bocznych"
+        ],
+        "one": [
+          0,
+          " czat boczny"
+        ],
+        "other": [
+          0,
+          " czatu bocznego"
+        ]
+      }
+    ]
+  ],
   "ad7ed8b0d622f0f2": "Sterowano bieżącą turą",
   "ad7f012e7aa29f5f": [
     "To połączenie nie może zmieniać ustawień w ",

@@ -1,3 +1,8 @@
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import {
+  createChildActivityAtom,
+  EMPTY_CHILD_ACTIVITY,
+} from "@t3tools/client-runtime/state/child-activity";
 import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -100,6 +105,19 @@ export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
 });
+
+const childActivityAtom = createChildActivityAtom({
+  environmentThreadIndexAtom: environmentThreadShells.environmentThreadIndexAtom,
+  pendingSubagentRequestsAtom: environmentThreadShells.pendingSubagentRequestsAtom,
+});
+const EMPTY_CHILD_ACTIVITY_ATOM = Atom.make(EMPTY_CHILD_ACTIVITY).pipe(
+  Atom.withLabel("web-child-activity:empty"),
+);
+
+/** What a thread's subagents and side chats are doing, for its row and tab badges. */
+export function useThreadChildActivity(ref: ScopedThreadRef | null) {
+  return useAtomValue(ref === null ? EMPTY_CHILD_ACTIVITY_ATOM : childActivityAtom(ref));
+}
 
 const EMPTY_THREAD_STATE_ATOM = Atom.make(AsyncResult.success(EMPTY_ENVIRONMENT_THREAD_STATE)).pipe(
   Atom.withLabel("web-environment-thread:empty"),

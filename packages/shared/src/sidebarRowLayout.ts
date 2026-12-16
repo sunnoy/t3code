@@ -14,6 +14,7 @@ const SIDEBAR_ROW_ITEM_IDS = [
   // Stored as "agents" from before it was named; it is the provider running the thread.
   "agents",
   "subagents",
+  "sideChats",
   "time",
   "spacer",
 ] as const;
@@ -54,6 +55,7 @@ export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = 
     "spacer",
     "terminals",
     "subagents",
+    "sideChats",
     "pullRequest",
     "issues",
     "agents",

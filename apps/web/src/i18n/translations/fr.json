@@ -24088,6 +24088,22 @@
   "932382623564401f": "Collez l’URL complète de la pull request ; ce fil n’a pas de dépôt auquel rattacher le numéro.",
   "93259773fdc92700": "Workflows approuvés",
   "932e49c46f8e0f81": "Polices séparées",
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " discussion annexe en cours"
+        ],
+        "other": [
+          0,
+          " discussions annexes en cours"
+        ]
+      }
+    ]
+  ],
   "93365ba81f028fa8": "Raccourci de capture",
   "933754876d6ccd32": "Arrêter",
   "933e1fd1e99baa07": "Impossible de copier les diagnostics de connexion dans le presse-papiers.",
@@ -28647,6 +28663,22 @@
     ". Afficher les détails"
   ],
   "ad797bc56094cf47": "Rétablir la vue 3D",
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " discussion annexe"
+        ],
+        "other": [
+          0,
+          " discussions annexes"
+        ]
+      }
+    ]
+  ],
   "ad7ed8b0d622f0f2": "A réorienté le tour actif",
   "ad7f012e7aa29f5f": [
     "Cette connexion ne peut pas modifier les paramètres sur ",

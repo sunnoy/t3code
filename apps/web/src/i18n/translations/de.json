@@ -24214,6 +24214,22 @@
   "932382623564401f": "Füge die vollständige Pull-Request-URL ein. Dieser Thread hat kein Repository, in dem die Nummer aufgelöst werden kann.",
   "93259773fdc92700": "Workflows genehmigt",
   "932e49c46f8e0f81": "Separate Schriften",
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " Nebenchat läuft"
+        ],
+        "other": [
+          0,
+          " Nebenchats laufen"
+        ]
+      }
+    ]
+  ],
   "93365ba81f028fa8": "Tastenkürzel für Aufnahme",
   "933754876d6ccd32": "Stoppen",
   "933e1fd1e99baa07": "Die Verbindungsdiagnose konnte nicht in die Zwischenablage kopiert werden.",
@@ -28798,6 +28814,22 @@
     ". Details anzeigen"
   ],
   "ad797bc56094cf47": "3D-Ansicht wiederherstellen",
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " Nebenchat"
+        ],
+        "other": [
+          0,
+          " Nebenchats"
+        ]
+      }
+    ]
+  ],
   "ad7ed8b0d622f0f2": "Hat die aktive Runde umgelenkt",
   "ad7f012e7aa29f5f": [
     "Diese Verbindung kann keine Einstellungen auf ",
