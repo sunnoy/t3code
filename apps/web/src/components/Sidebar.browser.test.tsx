@@ -51,6 +51,7 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useThreadChildActivity } from "../state/threads";
 import { openSideThread } from "../lib/sideChatPane";
+import { isRightPanelOpen, useRightPanelStore } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
@@ -1636,7 +1637,7 @@ describe("sidebar thread card layout", () => {
     expect(withoutBadgeRow.querySelector("[data-child-activity]")).toBeNull();
   });
 
-  it("shows side chats on the row and opens the one that needs the user", async () => {
+  it("shows side chats on the row, opens the one that needs the user, and closes it again", async () => {
     await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
@@ -1685,7 +1686,9 @@ describe("sidebar thread card layout", () => {
     vi.mocked(openSideThread).mockReturnValue("panel");
     vi.mocked(useProjects).mockReturnValue([proj]);
     vi.mocked(useQuietThreadShells).mockReturnValue([asking, finished]);
-    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    const askingRef = scopeThreadRef(proj.environmentId, asking.id);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: askingRef });
+    stack.defer(() => useRightPanelStore.getState().removeThread(askingRef));
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
@@ -1726,6 +1729,16 @@ describe("sidebar thread card layout", () => {
         intent: "primary",
       }),
     );
+    expect(waiting.getAttribute("aria-expanded")).toBe("false");
+
+    // With one of its side chats showing beside the open thread, the badge closes the panel.
+    useRightPanelStore.getState().openThread(askingRef, ThreadId.make("chat-old"));
+    await vi.waitFor(() => expect(waiting.getAttribute("aria-expanded")).toBe("true"));
+    vi.mocked(openSideThread).mockClear();
+    await userEvent.click(waiting);
+    expect(openSideThread).not.toHaveBeenCalled();
+    expect(isRightPanelOpen(askingRef)).toBe(false);
+    await vi.waitFor(() => expect(waiting.getAttribute("aria-expanded")).toBe("false"));
   });
 });
 
