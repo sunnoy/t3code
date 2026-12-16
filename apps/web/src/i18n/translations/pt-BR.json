@@ -21460,6 +21460,26 @@
       }
     ]
   ],
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " chat paralelo em execução"],
+        "other": [0, " chats paralelos em execução"]
+      }
+    ]
+  ],
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " chat paralelo"],
+        "other": [0, " chats paralelos"]
+      }
+    ]
+  ],
   "4eee0e126aaba815": "Dispensar notificação de despertar",
   "2e39e8c8279662d7": "Despertar thread agora",
   "a8f30f631e2b010e": "Aguardando sincronização com o ambiente",

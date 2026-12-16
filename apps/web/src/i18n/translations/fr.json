@@ -21552,6 +21552,26 @@
       }
     ]
   ],
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " discussion annexe en cours"],
+        "other": [0, " discussions annexes en cours"]
+      }
+    ]
+  ],
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " discussion annexe"],
+        "other": [0, " discussions annexes"]
+      }
+    ]
+  ],
   "4eee0e126aaba815": "Ignorer la notification Réveillé",
   "2e39e8c8279662d7": "Réveiller le fil maintenant",
   "a8f30f631e2b010e": "En attente de synchronisation avec son environnement",

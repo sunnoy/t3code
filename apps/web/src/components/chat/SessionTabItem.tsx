@@ -20,9 +20,14 @@ import { useAnyEnvironmentHiding, useProject, useQuietThreadShell } from "~/stat
 import { environmentUnreachableAtom } from "~/state/presentation";
 import { useEnvironmentShellStatus } from "~/state/shell";
 import { useEnvironmentQuery } from "~/state/query";
-import { threadFamilies } from "~/state/threads";
+import { threadFamilies, useThreadChildActivity } from "~/state/threads";
 import { isThreadRouteSnapshotAuthoritative } from "~/threadRoutes";
 import { ProjectFavicon } from "../ProjectFavicon";
+import {
+  ChildActivityBadge,
+  hasChildActivityBadge,
+  type ChildActivityKind,
+} from "../ThreadChildActivity";
 import { ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadPreviewCard, useSessionStatus } from "../ThreadPreviewCard";
 import { ThreadStatusGlyph } from "../ThreadStatusGlyph";
@@ -85,6 +90,7 @@ export const SessionTabItem = memo(function SessionTabItem({
   const environmentUnreachable = useAtomValue(environmentUnreachableAtom(threadRef.environmentId));
   const project = useProject(shell ? scopeProjectRef(shell.environmentId, shell.projectId) : null);
   const intentPrefetch = useThreadIntentPrefetch(threadRef, TAB_INTENT_PREFETCH_DELAY_MS);
+  const childActivity = useThreadChildActivity(threadRef);
 
   // The shell can lag thread creation or omit a thread after reconnect. As on the
   // thread route, only a confirmed deletion or explicit archive/settle removes the tab.
@@ -130,6 +136,22 @@ export const SessionTabItem = memo(function SessionTabItem({
     !isActive &&
     "opacity-50 group-hover/session-tab:opacity-100 group-focus-visible/session-tab:opacity-100";
   const keep = () => useSessionTabsStore.getState().keepTab(threadRef);
+  // Only live work shows here; finished side chats stay on the sidebar row and in the hover card.
+  // Badges take about 3.5rem, so a tab showing them gets that much more room for its title.
+  const hasChildBadges = (["subagents", "sideChats"] as const).some((kind) =>
+    hasChildActivityBadge(kind, childActivity, shell?.runningSubagentCount, "tab"),
+  );
+  const childBadge = (kind: ChildActivityKind) => (
+    <ChildActivityBadge
+      kind={kind}
+      threadRef={threadRef}
+      activity={childActivity}
+      runningSubagents={shell?.runningSubagentCount}
+      variant="tab"
+      isCurrent={isActive}
+      onActivate={onSelect}
+    />
+  );
   const hoverCard = shell ? (
     <ThreadPreviewCard
       thread={shell}
@@ -270,7 +292,8 @@ export const SessionTabItem = memo(function SessionTabItem({
           onDrop={handleDrop}
           onDragEnd={onDragEnd}
           className={cn(
-            "group/session-tab relative flex h-6 min-w-40 max-w-52 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-2 pe-1.5 text-xs select-none [-webkit-app-region:no-drag] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            "group/session-tab relative flex h-6 flex-1 cursor-pointer items-center gap-1.5 rounded-md ps-2 pe-1.5 text-xs select-none [-webkit-app-region:no-drag] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            hasChildBadges ? "min-w-52 max-w-64" : "min-w-40 max-w-52",
             "before:absolute before:-start-px before:hidden before:h-3 before:w-px before:bg-border",
             isActive
               ? "font-semibold text-foreground light:bg-card light:shadow-xs light:ring-1 light:ring-border/80 light:ring-inset dark:bg-foreground/15 forced-colors:outline-2"
@@ -303,6 +326,8 @@ export const SessionTabItem = memo(function SessionTabItem({
       <span className={cn("min-w-0 flex-1 truncate", preview && "italic")} dir="auto">
         {title}
       </span>
+      {childBadge("subagents")}
+      {childBadge("sideChats")}
       {provider ? (
         <ProviderInstanceIcon
           driverKind={provider.driverKind}

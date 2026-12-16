@@ -21432,6 +21432,26 @@
       }
     ]
   ],
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " chat lateral en curso"],
+        "other": [0, " chats laterales en curso"]
+      }
+    ]
+  ],
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " chat lateral"],
+        "other": [0, " chats laterales"]
+      }
+    ]
+  ],
   "4eee0e126aaba815": "Descartar notificación de reactivación",
   "2e39e8c8279662d7": "Reactivar hilo ahora",
   "a8f30f631e2b010e": "Esperando para sincronizar con su entorno",

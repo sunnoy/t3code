@@ -21172,6 +21172,26 @@
       }
     ]
   ],
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " side chat running"],
+        "other": [0, " side chats running"]
+      }
+    ]
+  ],
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " side chat"],
+        "other": [0, " side chats"]
+      }
+    ]
+  ],
   "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Wake thread now",
   "a8f30f631e2b010e": "Waiting to sync with its environment",

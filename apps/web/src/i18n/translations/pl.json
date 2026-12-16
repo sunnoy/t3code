@@ -23018,6 +23018,30 @@
       }
     ]
   ],
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [0, " czaty boczne działają"],
+        "many": [0, " czatów bocznych działa"],
+        "one": [0, " czat boczny działa"],
+        "other": [0, " czatu bocznego działa"]
+      }
+    ]
+  ],
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [0, " czaty boczne"],
+        "many": [0, " czatów bocznych"],
+        "one": [0, " czat boczny"],
+        "other": [0, " czatu bocznego"]
+      }
+    ]
+  ],
   "4eee0e126aaba815": "Ukryj powiadomienie o obudzeniu",
   "2e39e8c8279662d7": "Obudź wątek teraz",
   "a8f30f631e2b010e": "Oczekiwanie na synchronizację ze swoim środowiskiem",

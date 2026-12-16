@@ -21328,6 +21328,26 @@
       }
     ]
   ],
+  "93301273e5d48e0d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " sidochatt körs"],
+        "other": [0, " sidochattar körs"]
+      }
+    ]
+  ],
+  "ad7c407493890588": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " sidochatt"],
+        "other": [0, " sidochattar"]
+      }
+    ]
+  ],
   "4eee0e126aaba815": "Stäng aviseringen Väckt",
   "2e39e8c8279662d7": "Väck tråden nu",
   "a8f30f631e2b010e": "Väntar på synkronisering med sin miljö",
