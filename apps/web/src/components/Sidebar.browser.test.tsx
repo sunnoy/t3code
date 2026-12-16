@@ -16,6 +16,10 @@ import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
+  EMPTY_CHILD_ACTIVITY,
+  type ChildActivityState,
+} from "@t3tools/client-runtime/state/child-activity";
+import {
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
   IssueTrackerKind,
@@ -53,6 +57,8 @@ import { projectFaviconUrlAtom } from "../state/assets";
 import { useEnvironmentIdentities } from "../state/environments";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
+import { useThreadChildActivity } from "../state/threads";
+import { openSideThread } from "../lib/sideChatPane";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
@@ -78,6 +84,8 @@ vi.mock("../state/session", { spy: true });
 vi.mock("../state/use-orchestration-command", { spy: true });
 vi.mock("../localApi", { spy: true });
 vi.mock("../state/terminalSessions", { spy: true });
+vi.mock("../state/threads", { spy: true });
+vi.mock("../lib/sideChatPane", { spy: true });
 vi.mock(import("../state/server"), async (original) => {
   const { Atom } = await import("effect/reactivity");
   const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
@@ -1016,6 +1024,7 @@ describe("sidebar thread card layout", () => {
           "environment",
           "terminals",
           "subagents",
+          "sideChats",
           "pullRequest",
           "issues",
         ],
@@ -1434,10 +1443,105 @@ describe("sidebar thread card layout", () => {
       '[data-thread-item$="thread-working-solo"]',
     )!;
 
-    const badge = withBadgeRow.querySelector('[role="img"][aria-label="4 subagents running"]');
+    const badge = withBadgeRow.querySelector(
+      'button[data-child-activity="subagents"][aria-label="4 subagents running"]',
+    );
     expect(badge).not.toBeNull();
+    expect(badge?.getAttribute("data-state")).toBe("running");
     expect(badge?.textContent).toBe("4");
-    expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
+    expect(withoutBadgeRow.querySelector("[data-child-activity]")).toBeNull();
+  });
+
+  it("shows side chats on the row and opens the one that needs the user", async () => {
+    await using _viewport = await useDesktopViewport();
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    const proj = project("t3code");
+    const asking = makeThreadFixture({
+      environmentId: proj.environmentId,
+      id: ThreadId.make("thread-side-chat-asks"),
+      projectId: proj.id,
+      title: "Side chat asks",
+    });
+    const finished = makeThreadFixture({
+      environmentId: proj.environmentId,
+      id: ThreadId.make("thread-side-chats-done"),
+      projectId: proj.id,
+      title: "Side chats done",
+    });
+    const item = (id: string, state: ChildActivityState) => ({
+      threadId: ThreadId.make(id),
+      title: id,
+      state,
+    });
+    vi.mocked(useThreadChildActivity).mockImplementation((ref) =>
+      ref?.threadId === asking.id
+        ? {
+            ...EMPTY_CHILD_ACTIVITY,
+            sideChats: {
+              items: [item("chat-asks", "approval"), item("chat-old", "idle")],
+              running: 0,
+              need: "approval",
+            },
+          }
+        : ref?.threadId === finished.id
+          ? {
+              ...EMPTY_CHILD_ACTIVITY,
+              sideChats: {
+                items: [item("chat-a", "idle"), item("chat-b", "idle")],
+                running: 0,
+                need: null,
+              },
+            }
+          : EMPTY_CHILD_ACTIVITY,
+    );
+    stack.defer(() => vi.mocked(useThreadChildActivity).mockRestore());
+    vi.mocked(openSideThread).mockReturnValue("panel");
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([asking, finished]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText(asking.title)).toBeVisible();
+
+    const badgeOf = (threadId: string) =>
+      screen.container.querySelector<HTMLButtonElement>(
+        `[data-thread-item$="${threadId}"] button[data-child-activity="sideChats"]`,
+      );
+    const waiting = badgeOf(asking.id)!;
+    expect(waiting.getAttribute("data-state")).toBe("approval");
+    expect(waiting.getAttribute("aria-label")).toBe("Side chat needs approval");
+    expect(waiting.textContent).toBe("!");
+    const idle = badgeOf(finished.id)!;
+    expect(idle.getAttribute("data-state")).toBe("idle");
+    expect(idle.getAttribute("aria-label")).toBe("2 side chats");
+    expect(idle.textContent).toBe("2");
+
+    await userEvent.click(waiting);
+    expect(openSideThread).toHaveBeenCalledWith(
+      expect.objectContaining({
+        threadRef: { environmentId: proj.environmentId, threadId: "chat-asks" },
+        panelRef: { environmentId: proj.environmentId, threadId: asking.id },
+        intent: "primary",
+      }),
+    );
   });
 });
 

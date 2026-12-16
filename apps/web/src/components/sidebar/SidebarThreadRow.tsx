@@ -46,7 +46,6 @@ import {
   AlarmClockIcon,
   AlarmClockOffIcon,
   ArrowRightLeftIcon,
-  BotIcon,
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
@@ -75,7 +74,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { msg, T, useGT, useMessages, Var, plural, part, n } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
 
@@ -86,7 +85,7 @@ import { useThreadSelectionStore } from "../../threadSelectionStore";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { vcsEnvironment, vcsBranchRevalidation } from "../../state/vcs";
 import { useEnvironmentQuery } from "../../state/query";
-import { threadEnvironment } from "../../state/threads";
+import { threadEnvironment, useThreadChildActivity } from "../../state/threads";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
@@ -143,6 +142,7 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "../Sidebar.snooze";
+import { ChildActivityBadge, hasChildActivityBadge, type ChildActivityKind } from "../ThreadChildActivity";
 import { useQuietThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
@@ -1031,6 +1031,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const terminalStatus = terminalStatusFromRunningIds(runningTerminalIds, messages);
   const terminalProcessCount = runningTerminalIds.length;
   const hasUnsentDraft = useThreadHasUnsentDraft(props.isRouteThread ? null : threadRef);
+  const childActivity = useThreadChildActivity(threadRef);
   const handleDiscardDraftClick = (event: ReactMouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -1548,30 +1549,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     />
   );
   const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
-  const runningSubagents = thread.runningSubagentCount ?? 0;
-  const subagentsLabel = gt`${plural(
-    { count: runningSubagents },
-    {
-      one: part`${n} subagent running`,
-      other: part`${n} subagents running`,
-    },
-  )}`;
-  const subagentsBadge =
-    runningSubagents > 0 ? (
-      <SharedTooltipTrigger
-        render={
-          <span
-            role="img"
-            aria-label={subagentsLabel}
-            className="inline-flex shrink-0 items-center gap-1 text-secondary-label text-xs"
-          />
-        }
-        side="top"
-        label={subagentsLabel}
-      >
-        <BotIcon aria-hidden className="size-3.5 shrink-0 text-icon-muted" />
-        {runningSubagents}
-      </SharedTooltipTrigger>
+  const childBadge = (kind: ChildActivityKind) =>
+    hasChildActivityBadge(kind, childActivity, thread.runningSubagentCount, "row") ? (
+      <ChildActivityBadge
+        kind={kind}
+        threadRef={threadRef}
+        activity={childActivity}
+        runningSubagents={thread.runningSubagentCount}
+        variant="row"
+        isCurrent={props.isRouteThread}
+        onActivate={onThreadActivate}
+      />
     ) : null;
   // The status takes the time's place, wherever the layout puts the time.
   const statusNode = pendingSync ? (
@@ -1630,7 +1618,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "terminals":
         return runningTerminalIds.length > 0 ? terminalStatusIcon : null;
       case "subagents":
-        return subagentsBadge;
+        return childBadge("subagents");
+      case "sideChats":
+        return childBadge("sideChats");
       case "pullRequest":
         return prBadge;
       case "issues":

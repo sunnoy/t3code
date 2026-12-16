@@ -592,6 +592,10 @@
       "types": "./src/state/pendingUserInput.ts",
       "default": "./src/state/pendingUserInput.ts"
     },
+    "./state/child-activity": {
+      "types": "./src/state/childActivity.ts",
+      "default": "./src/state/childActivity.ts"
+    },
     "./state/thread-requests": {
       "types": "./src/state/threadRequests.ts",
       "default": "./src/state/threadRequests.ts"
