@@ -25,6 +25,19 @@ export function createEnvironmentThreadStateAtoms<R, E>(
       .pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-state:${key}`));
   });
 
+  const resumeFamily = Atom.family((key: string) => {
+    const ref = parseThreadKey(key);
+    return runtime
+      .atom(
+        Stream.unwrap(
+          Effect.flatMap(EnvironmentThreads.EnvironmentThreads, (threads) =>
+            threads.retainResume(ref).pipe(Effect.as(Stream.never)),
+          ),
+        ),
+      )
+      .pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-resume:${key}`));
+  });
+
   return {
     stateAtom: (environmentId: EnvironmentIdType, threadId: ThreadIdType) =>
       family(threadKey({ environmentId, threadId })),

@@ -1366,13 +1366,6 @@ export const External = {
       }),
     ),
 
-  setSourceMap: (key: string, map: string): Runner.StoryStep =>
-    step("external", `register source map ${key}`, (state) =>
-      Effect.sync(() => {
-        state.ctx.sourceMaps.set(key, map);
-      }),
-    ),
-
   failNextEmail: (message = "smtp transient"): Runner.StoryStep =>
     step("external", `fail next email (${message})`, (state) =>
       Effect.sync(() => {

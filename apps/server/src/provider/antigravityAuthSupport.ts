@@ -496,14 +496,6 @@ const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(functio
   const directoryType = input.platform === "win32" ? "junction" : "dir";
   const configFiles = antigravityUserConfigFiles.filter((segments) => {
     if (
-      !input.linkSkillDirectories &&
-      segments.length === 2 &&
-      segments[0] === "config" &&
-      segments[1] === "skills.json"
-    ) {
-      return false;
-    }
-    if (
       input.skipMemoryLinks &&
       segments.length === 1 &&
       (segments[0] === "GEMINI.md" || segments[0] === "AGENTS.md")
@@ -773,10 +765,12 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
   const hubMemoryActive = input.toolsHub
     ? resolveInstanceMemoryRuleSync(input.toolsHub.stateDir, input.toolsHub.instanceId).active
     : false;
-  const skillsSync = hubActive ? "synced" : yield* syncAntigravityUserSkillsConfig({
-    profileDirectory: geminiHome,
-    userHome,
-  });
+  const skillsSync = hubActive
+    ? "synced"
+    : yield* syncAntigravityUserSkillsConfig({
+        profileDirectory: geminiHome,
+        userHome,
+      });
   yield* linkAntigravityUserConfig({
     profileDirectory: geminiHome,
     userHome,

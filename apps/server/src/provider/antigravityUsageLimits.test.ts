@@ -108,7 +108,7 @@ describe("Antigravity usage limits", () => {
             `[ "$1 $3 $4" = "--log-file usage --json" ] || exit 9`,
             `[ "$AGY_CLI_FORCE_FILE_TOKEN_STORAGE" = "1" ] || exit 7`,
             `[ "$(cat "$HOME/.gemini/antigravity-cli/antigravity-oauth-token")" = instance-token ] || exit 8`,
-            `[ "$AGY_CLI_FORCE_FILE_TOKEN_STORAGE" = 1 ] || exit 9`,
+            'case "$HOME" in "$(dirname "$0")"/profile/usage-home/probe-*) ;; *) exit 10 ;; esac',
             writeLoginLog,
             `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,
           ].join("\n"),
@@ -119,6 +119,9 @@ describe("Antigravity usage limits", () => {
         // Neither credential includes an email. Replacing it invalidates the CLI's last address.
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
+        expect(yield* fs.readDirectory(path.join(usage.profileDirectory, "usage-home"))).toEqual(
+          [],
+        );
         yield* fs.writeFileString(
           path.join(usage.profileDirectory, "antigravity-acp", "antigravity-oauth-token"),
           "another-token",

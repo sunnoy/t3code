@@ -82,7 +82,7 @@ export const readServerUsageLimits = Effect.fn("OpenCode2Client.usageLimits")(fu
       (response.status === 200 &&
         response.headers["content-type"]?.split(";")[0]?.trim() === "text/html")
     )
-      return makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
+      return undefined;
     // OpenCode names the upstream cause, such as an expired Console login, in its error body.
     if (response.status < 200 || response.status >= 300)
       return makeUnavailableUsageLimits({

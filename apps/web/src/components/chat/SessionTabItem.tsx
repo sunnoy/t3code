@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { FolderIcon, XIcon } from "lucide-react";
 import {
   memo,
@@ -11,7 +11,6 @@ import {
 } from "react";
 
 import { contextMenuSourceOf } from "~/contextMenuSource";
-import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { shouldShowInstanceBadge } from "~/providerInstances";
@@ -84,6 +83,7 @@ export const SessionTabItem = memo(function SessionTabItem({
   onDragEnd,
 }: SessionTabItemProps) {
   const gt = useGT();
+  const m = useMessages();
   const shell = useQuietThreadShell(threadRef);
   const statusPill = useSessionStatus(shell);
   const shellStatus = useEnvironmentShellStatus(threadRef.environmentId);

@@ -121,10 +121,11 @@ const printedLines = Effect.map(TestConsole.logLines, (lines) =>
 describe("ServerLoggerLive", () => {
   it.effect("does not export logs when a collector is configured", () =>
     Effect.gen(function* () {
-      const { requests, spans } = yield* logInSpanThrough({
-        otlpLogsUrl: "https://collector.example.com/v1/logs",
-      });
-      assert.deepStrictEqual(requests, []);
+      const { bodies, spans } = yield* logInSpanThrough(
+        { otlpLogsUrl: "https://collector.example.com/v1/logs" },
+        Effect.logError("local warning"),
+      );
+      assert.deepStrictEqual(bodies, []);
       assert.isTrue(spans.every((span) => span.events.length === 0));
     }),
   );
@@ -143,10 +144,8 @@ describe("ServerLoggerLive", () => {
           announce,
         );
 
-        assert.deepStrictEqual(requests, []);
-        const printed = (yield* TestConsole.logLines).map((line) =>
-          Array.isArray(line) ? line.join(" ") : String(line),
-        );
+        assert.deepStrictEqual(bodies, []);
+        const printed = yield* printedLines;
         assert.isTrue(printed.some((line) => line.includes(`pairingUrl: ${pairingUrl}`)));
       }).pipe(Effect.provide(TestConsole.layer)),
     );

@@ -9,7 +9,6 @@ import {
   type ClaudeSettings,
   type CodexSettings,
   ProviderDriverKind,
-  type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
   type ResolvedProviderInstanceEnvironment,
   ProviderInstanceId,

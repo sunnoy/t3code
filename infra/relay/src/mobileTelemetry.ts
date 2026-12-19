@@ -4,6 +4,9 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 // Acknowledge legacy clients without reading their payloads or inducing delivery retries.
-export const layer = HttpApiBuilder.group(RelayApi, "mobileTelemetry", (handlers) =>
-  handlers.handleRaw("ingest", () => Effect.succeed(HttpServerResponse.empty({ status: 204 }))),
+export const layerDiscardMobileTelemetry = HttpApiBuilder.group(
+  RelayApi,
+  "mobileTelemetry",
+  (handlers) =>
+    handlers.handleRaw("ingest", () => Effect.succeed(HttpServerResponse.empty({ status: 204 }))),
 );

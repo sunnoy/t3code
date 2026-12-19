@@ -13,8 +13,14 @@ import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
+import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as UsageLimitSources from "./UsageLimitSources.ts";
+
+const layerBackgroundPolicy = BackgroundPolicy.layer.pipe(
+  Layer.provide(Layer.effect(HostPowerMonitor.HostPowerMonitor, HostPowerMonitor.make())),
+  Layer.provide(ServerSettings.layerTest()),
+);
 
 const encodeConfigEvent = Schema.encodeSync(ServerConfigStreamEvent);
 
@@ -88,9 +94,7 @@ it.effect("keeps malformed source URLs encodable for config subscribers", () =>
           },
         },
       }),
-      Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-        shouldRunScopeWork: () => Effect.succeed(false),
-      }),
+      layerBackgroundPolicy,
       Layer.succeed(
         HttpClient.HttpClient,
         HttpClient.make(() => Effect.die("Unexpected network request")),
@@ -163,9 +167,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
           },
         },
       }),
-      Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-        shouldRunScopeWork: () => Effect.succeed(false),
-      }),
+      layerBackgroundPolicy,
       Layer.succeed(HttpClient.HttpClient, client),
     ]),
   );
@@ -197,9 +199,7 @@ it.effect("names an anonymous HTTP quota source by its exact path", () =>
           },
         },
       }),
-      Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-        shouldRunScopeWork: () => Effect.succeed(false),
-      }),
+      layerBackgroundPolicy,
       Layer.succeed(
         HttpClient.HttpClient,
         HttpClient.make((request) =>

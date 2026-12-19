@@ -117,11 +117,13 @@ it.effect("accepts an old writer report without reading the body or scheduling w
       Cache.layer.pipe(
         Layer.provide([
           Layer.succeed(Cache.Bindings, {
-            developerKeys: JSON.stringify({
-              writer: "210eb3d2c67a7207923e1999751300a87a2dd22839b258b80c3d805a6fe64984",
-            }),
-            readerKeys: "{}",
-          } as Cache.Bindings["Service"]),
+            credentials: {
+              get: async (key: string) =>
+                key === "writer/writer"
+                  ? "210eb3d2c67a7207923e1999751300a87a2dd22839b258b80c3d805a6fe64984"
+                  : null,
+            },
+          } as unknown as Cache.Bindings["Service"]),
           Layer.succeed(Admission.Admission, {
             withPermit: () => Effect.die("Telemetry reached admission"),
           }),

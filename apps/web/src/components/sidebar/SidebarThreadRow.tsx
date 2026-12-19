@@ -142,7 +142,11 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "../Sidebar.snooze";
-import { ChildActivityBadge, hasChildActivityBadge, type ChildActivityKind } from "../ThreadChildActivity";
+import {
+  ChildActivityBadge,
+  hasChildActivityBadge,
+  type ChildActivityKind,
+} from "../ThreadChildActivity";
 import { useQuietThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
@@ -376,7 +380,12 @@ function SidebarThreadTooltip({
             kind={environmentMachine}
             className="size-3 shrink-0 stroke-muted-foreground"
           />
-          <div className="min-w-0 truncate text-foreground/75">{environmentLabel}</div>
+          <div
+            className="min-w-0 truncate text-foreground/75"
+            dir={textDirection(environmentLabel)}
+          >
+            {environmentLabel}
+          </div>
         </div>
       ) : null}
       {worktreePath ? (
@@ -392,19 +401,15 @@ function SidebarThreadTooltip({
           <div className="min-w-0 flex-1 wrap-break-word">
             <T>You're currently checked out on another branch.</T>
           </div>
-        ) : null}
-        {environmentLabel ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <EnvironmentMachineIcon
-              kind={environmentMachine}
-              className="size-3 shrink-0 stroke-muted-foreground"
-            />
-            <div
-              className="min-w-0 truncate text-foreground/75"
-              dir={textDirection(environmentLabel)}
-            >
-              {environmentLabel}
-            </div>
+        </div>
+      ) : null}
+      {previousProviderNames.length > 0 ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <ArrowRightLeftIcon className="size-3 shrink-0 stroke-muted-foreground" />
+          <div className="min-w-0 truncate text-foreground/75">
+            <T>
+              Handed off from <Var>{previousProviderNames.join(", ")}</Var>
+            </T>
           </div>
         </div>
       ) : null}

@@ -530,7 +530,11 @@ export function isMarkdownFileLinkLabel(label: string, href: string): boolean {
 export function literalFileLinkLabel(
   source: string,
   href: string,
-  children: ReadonlyArray<PhrasingContent | ElementContent>,
+  children: ReadonlyArray<
+    | PhrasingContent
+    | ElementContent
+    | ({ readonly type: "inlineMath" } & Pick<PhrasingContent, "position">)
+  >,
 ): string | null {
   if (!href.includes("$") && !href.includes("%24")) return null;
   let label = "";

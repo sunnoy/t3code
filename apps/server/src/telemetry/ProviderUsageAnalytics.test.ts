@@ -117,7 +117,6 @@ describe("provider usage reporting", () => {
                     return true;
                   }),
                 flush: Effect.void,
-                recordOwners: () => Effect.void,
               }),
             ),
             Layer.effect(

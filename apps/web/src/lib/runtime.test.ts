@@ -74,9 +74,7 @@ describe("web runtime relay telemetry policy", () => {
     });
     const fetchFn = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }));
     vi.stubGlobal("fetch", fetchFn);
-    // Re-import after setting runtime policy: static initialization creates the exporter layer.
     const { runtime: freshRuntime } = await import("./runtime");
-    const { setDelegate } = await import("../observability/clientTracer");
     const cloudConfig = await import("../cloud/publicConfig");
     if ("server" in surface) {
       cloudConfig.setServerRelayTelemetry(surface.server);
@@ -95,19 +93,22 @@ describe("web runtime relay telemetry policy", () => {
         ),
       ).toBe("relay operation completed");
 
-      setDelegate(
-        Tracer.make({
-          span(options) {
-            userSpans.push(options.name);
-            return new Tracer.NativeSpan(options);
-          },
-        }),
+      await freshRuntime.runPromise(
+        Effect.void.pipe(
+          Effect.withSpan("user.work"),
+          Effect.provideService(
+            Tracer.Tracer,
+            Tracer.make({
+              span(options) {
+                userSpans.push(options.name);
+                return new Tracer.NativeSpan(options);
+              },
+            }),
+          ),
+        ),
       );
-      await freshRuntime.runPromise(Effect.void.pipe(Effect.withSpan("user.work")));
       expect(userSpans).toEqual([]);
     } finally {
-      setDelegate(null);
-      // Closing the runtime flushes the exporter without waiting for its batch timer.
       await freshRuntime.dispose();
     }
 

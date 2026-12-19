@@ -1,4 +1,4 @@
-import { SpeechSynthesisError } from "@t3tools/contracts";
+import { OpenRouterSignInError, SpeechSynthesisError } from "@t3tools/contracts";
 import { decodeSpeechPcmRequestRaw } from "@t3tools/shared/speech";
 import {
   AuthFilesystemReadScope,
@@ -241,7 +241,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
         "cloudKeys",
         Effect.fn("environment.voice.cloudKeys")(function* (args) {
           yield* guard(args.endpoint.identifier);
-          return { openai: false, xai: false, openrouter: false };
+          return { openai: false, xai: false, openrouter: false, elevenlabs: false };
         }),
       )
       .handle(
