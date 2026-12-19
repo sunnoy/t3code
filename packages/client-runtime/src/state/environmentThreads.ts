@@ -1998,6 +1998,8 @@ export class EnvironmentThreads extends Context.Service<
         readonly throughStart?: boolean | undefined;
       },
     ) => Effect.Effect<ThreadHistoryController.ThreadHistoryLoadEarlierResult>;
+    /** Keeps the cached snapshot alive for this scope without opening a subscription. */
+    readonly retainResume: (ref: ScopedThreadRef) => Effect.Effect<void, never, Scope.Scope>;
     /** Asks the server about the open thread's pending background items and settles them. */
     readonly reconcilePendingWork: (ref: ScopedThreadRef) => Effect.Effect<void>;
     /**
@@ -2099,6 +2101,9 @@ const make = Effect.gen(function* () {
     idleTimeToLive: 0,
   });
   return EnvironmentThreads.of({
+    retainResume: Effect.fnUntraced(function* (ref: ScopedThreadRef) {
+      yield* RcMap.get(resumes, threadKey(ref));
+    }),
     changes: (ref) =>
       Stream.unwrap(Effect.map(RcMap.get(states, threadKey(ref)), SubscriptionRef.changes)),
     loadEarlier: Effect.fn("EnvironmentThreads.loadEarlier")(function* (ref, options) {

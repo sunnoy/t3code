@@ -644,6 +644,9 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
             ConfigProvider.layer(
               ConfigProvider.fromEnv({
                 env: {
+                  T3CODE_TELEMETRY_ENABLED: "true",
+                  T3CODE_OTEL_SDK_DISABLED: "false",
+                  OTEL_SDK_DISABLED: "false",
                   T3CODE_OTLP_TRACES_URL: "http://t3:4318/v1/traces",
                   T3CODE_OTLP_HEADERS: "x-key=secret",
                   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://otel-traces:4318/custom",

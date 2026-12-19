@@ -1,3 +1,4 @@
+import { decodeSpeechPcmRequestRaw } from "@t3tools/shared/speech";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
@@ -261,7 +262,7 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
         "cloudKeys",
         Effect.fn("environment.voice.cloudKeys")(function* (args) {
           yield* guard(args.endpoint.identifier);
-          return { openai: false, xai: false, openrouter: false };
+          return { openai: false, xai: false, openrouter: false, elevenlabs: false };
         }),
       )
       .handle(

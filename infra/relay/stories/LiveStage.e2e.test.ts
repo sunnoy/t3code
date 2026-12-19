@@ -2,7 +2,6 @@
 // oxlint-disable effecttsgo/any-unknown-in-error-context -- Alchemy Test.make deploy/destroy use framework-typed any error channels.
 // oxlint-disable effecttsgo/layer-merge-all-with-dependencies -- Alchemy provider helpers expose framework-owned any requirements.
 import * as NodeCrypto from "node:crypto";
-import * as Axiom from "@alchemy.run/axiom";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle";
 import * as Planetscale from "@alchemy.run/planetscale";
@@ -475,7 +474,6 @@ describe.skipIf(!LIVE_DEPLOY)("Live relay stage E2E (Alchemy deploy + destroy)",
 
   const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
     providers: Layer.mergeAll(
-      Axiom.providers(),
       Cloudflare.providers(),
       Drizzle.providers(),
       Planetscale.providers(),

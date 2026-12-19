@@ -2,7 +2,6 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { it } from "@effect/vitest";
 import { expect, vi } from "vite-plus/test";
 import {
-  EMPTY_SPEECH_SYNTHESIS_CATALOG,
   SpeechSynthesisError,
   type SpeechSynthesisRequest,
 } from "@t3tools/contracts/readAloud";
@@ -15,8 +14,8 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
-import * as SpeechAligner from "./SpeechAligner.ts";
+import type * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
+import type * as SpeechAligner from "./SpeechAligner.ts";
 import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
 
 const request: SpeechSynthesisRequest = {
@@ -31,11 +30,10 @@ const withSource = (
   source: Stream.Stream<LocalSpeechSynthesis.SpeechSynthesisPart, SpeechSynthesisError>,
   aligner: Partial<SpeechAligner.SpeechAligner["Service"]> = {},
 ) =>
-  SpeechSynthesisStreams.layer.pipe(
-    Layer.provide(Layer.mock(LocalSpeechSynthesis.LocalSpeechSynthesis)({ stream: () => source })),
-    Layer.provide(Layer.mock(SpeechAligner.SpeechAligner)(aligner)),
-    Layer.provide(NodeCrypto.layerSecureRandom),
-  );
+  Layer.effect(
+    SpeechSynthesisStreams.SpeechSynthesisStreams,
+    SpeechSynthesisStreams.make(() => source, aligner.session ?? (() => Effect.undefined)),
+  ).pipe(Layer.provide(NodeCrypto.layerSecureRandom));
 
 const audio = (stream: Stream.Stream<Uint8Array> | undefined) =>
   Stream.runCollect(stream ?? Stream.die("expired")).pipe(

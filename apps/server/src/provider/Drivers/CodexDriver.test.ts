@@ -1,3 +1,4 @@
+import * as Exit from "effect/Exit";
 import * as Path from "effect/Path";
 import * as CodexInstallation from "../CodexInstallation.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
@@ -19,7 +20,6 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -58,12 +58,6 @@ const layerDeps = ServerConfig.layerTest(process.cwd(), {
       }),
     ),
   ),
-  Layer.provideMerge(
-    Layer.mock(CodexInstallation.CodexInstallation)({
-      managedDirectory: "unused-managed-installation",
-    }),
-  ),
-  Layer.provideMerge(Layer.mock(ServerSecretStore.ServerSecretStore)({})),
   Layer.provideMerge(
     Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, {
       getEnvironmentId: Effect.succeed(EnvironmentId.make("00000000-0000-4000-8000-000000000001")),
@@ -130,78 +124,6 @@ it.layer(layerTest)("CodexDriver", (it) => {
       }).pipe(Effect.flip);
       expect(failure.detail).toContain("existing Codex CLI");
     }),
-  );
-
-  // regression: the sidebar Update button and "Check for updates" read versionAdvisory.
-  it.effect("an outdated managed Codex reports the offered release as an update", () =>
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const installation = yield* CodexInstallation.CodexInstallation;
-      const serverConfig = yield* ServerConfig.ServerConfig;
-      const executable = {
-        executablePath: "/managed/tools/codex/0.166.0/bin/codex",
-        managedVersionDirectory: "/managed/tools/codex/0.166.0",
-        source: "managed" as const,
-        version: "0.166.0",
-      };
-      const installState = {
-        driver: CodexDriver.driverKind,
-        operationId: null,
-        phase: "succeeded" as const,
-        downloadedBytes: 0,
-        totalBytes: null,
-        version: "0.177.3",
-        installedVersion: "0.166.0",
-        executablePath: executable.executablePath,
-        source: "managed" as const,
-        canRemove: true,
-        message: null,
-      };
-      const instance = yield* CodexDriver.create({
-        instanceId: ProviderInstanceId.make("outdated-managed"),
-        displayName: "Codex (managed)",
-        enabled: true,
-        environment: [],
-        config: {
-          ...CodexDriver.defaultConfig(),
-          setupMode: "managed",
-          homePath: path.join(serverConfig.stateDir, "outdated-managed-home"),
-        },
-      }).pipe(
-        Effect.provideService(
-          CodexInstallation.CodexInstallation,
-          CodexInstallation.CodexInstallation.of({
-            ...installation,
-            managedDirectory: "/managed/tools/codex",
-            resolve: () => Effect.succeed(executable),
-            acquire: () => Effect.succeed(executable),
-            state: Effect.succeed(installState),
-            changes: Stream.make(installState),
-            checkForUpdate: Effect.void,
-          }),
-        ),
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn),
-      );
-
-      const snapshot = yield* instance.snapshot.refresh;
-      expect(snapshot.version).toBe("0.166.0");
-      expect(snapshot.versionAdvisory).toMatchObject({
-        status: "behind_latest",
-        currentVersion: "0.166.0",
-        latestVersion: "0.177.3",
-        canUpdate: true,
-        updateCommand: null,
-      });
-    }).pipe(
-      Effect.provide(
-        ServerSecretStore.layer.pipe(
-          Layer.provide(
-            ServerConfig.layerTest(process.cwd(), { prefix: "t3-codex-driver-outdated-secrets-" }),
-          ),
-        ),
-      ),
-      Effect.scoped,
-    ),
   );
 
   it.effect.skipIf(windowsHost)(

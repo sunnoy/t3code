@@ -102,9 +102,10 @@ export class SpeechSynthesisStreams extends Context.Service<
   }
 >()("t3/speech/synthesisStreams/SpeechSynthesisStreams") {}
 
-const make = Effect.gen(function* () {
-  const local = yield* LocalSpeechSynthesis.LocalSpeechSynthesis;
-  const aligner = yield* SpeechAligner.SpeechAligner;
+export const make = Effect.fn("SpeechSynthesisStreams.make")(function* (
+  stream: LocalSpeechSynthesis.LocalSpeechSynthesis["Service"]["stream"],
+  align: SpeechAligner.SpeechAligner["Service"]["session"],
+) {
   const random = yield* SecureRandom.SecureRandom;
   const scope = yield* Effect.scope;
   const jobs = new Map<string, Job>();
@@ -123,7 +124,7 @@ const make = Effect.gen(function* () {
   const start = Effect.fn("SpeechSynthesisStreams.start")(function* (
     request: SpeechSynthesisRequest,
   ) {
-    const source = local.stream(request);
+    const source = stream(request);
     const first = yield* Deferred.make<void, SpeechSynthesisError>();
     const job: Job = {
       chunks: [],
@@ -264,7 +265,7 @@ const make = Effect.gen(function* () {
         Stream.runForEach((part) =>
           Effect.gen(function* () {
             if (!("session" in opened)) {
-              opened.session = yield* aligner.session(request.text, request.language);
+              opened.session = yield* align(request.text, request.language);
               // Without a timing model the word is never timed; play from the lead-in instead.
               if (!opened.session) yield* release(true);
             }
@@ -411,7 +412,14 @@ const make = Effect.gen(function* () {
   return SpeechSynthesisStreams.of({ start, read, timings });
 });
 
-export const layer = Layer.effect(SpeechSynthesisStreams, make);
+export const layer = Layer.effect(
+  SpeechSynthesisStreams,
+  Effect.gen(function* () {
+    const local = yield* LocalSpeechSynthesis.LocalSpeechSynthesis;
+    const aligner = yield* SpeechAligner.SpeechAligner;
+    return yield* make(local.stream, aligner.session);
+  }),
+);
 
 export const speechSynthesisAudioRouteLayer = Layer.unwrap(
   Effect.gen(function* () {

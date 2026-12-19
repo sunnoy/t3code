@@ -32,7 +32,7 @@ it.effect.each(["logs", "metrics", "traces"])(
       vi.spyOn(request, "arrayBuffer").mockImplementation(body);
       const handler = yield* HttpRouter.toHttpEffect(
         HttpApiBuilder.layer(HttpApi.make("RelayApi").add(RelayApi.groups.mobileTelemetry)).pipe(
-          Layer.provide(MobileTelemetry.layer),
+          Layer.provide(MobileTelemetry.layerDiscardMobileTelemetry),
           Layer.provide([NodeServices.layer, NodeHttpPlatform.layer, Etag.layerWeak]),
         ),
       ).pipe(Effect.provideService(HttpRouter.RouterConfig, RELAY_HTTP_ROUTER_CONFIG));

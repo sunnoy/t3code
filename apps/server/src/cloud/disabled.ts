@@ -1,6 +1,7 @@
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as CloudLink from "./CloudLink.ts";
@@ -59,6 +60,7 @@ export const layer = Layer.mergeAll(
       hint: null,
       fix: "Connect directly to this environment to use it from another device.",
     })),
+    tunnelChanges: Stream.succeed(null),
     latest: Effect.fn("ConnectReachability.latestDisabled")(() => Effect.succeedNone),
   }),
 );

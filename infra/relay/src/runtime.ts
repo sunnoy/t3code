@@ -49,7 +49,7 @@ import * as HookForwarder from "./hooks/HookForwarder.ts";
 import * as RelayHttpApi from "./http/Api.ts";
 import * as DocsPage from "./http/docsPage.ts";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as Observability from "./observability.ts";
+import { layerDiscardMobileTelemetry } from "./mobileTelemetry.ts";
 import * as T3ChatAccounts from "./t3chat/T3ChatAccounts.ts";
 import * as WebCrypto from "./WebCrypto.ts";
 
@@ -147,9 +147,7 @@ export const layerRelayRuntime = Layer.empty.pipe(
 export const layerRelayHttpApp = Layer.mergeAll(
   layerRelayApi,
   HookForwarder.layerApi.pipe(Layer.provide(HookForwarder.layer)),
-  HttpApiBuilder.group(RelayApi, "mobileTelemetry", (handlers) =>
-    handlers.handleRaw("ingest", () => Effect.succeed(HttpServerResponse.empty({ status: 204 }))),
-  ),
+  layerDiscardMobileTelemetry,
   AccountDeletion.layerApi,
 ).pipe(
   Layer.provideMerge(RelayHttpApi.layerClientAuth),
@@ -176,11 +174,7 @@ export const makeRelayHttpEffect = <E, R>(layerApp: Layer.Layer<RelayHttpAppProv
     HttpRouter.toHttpEffect,
     Effect.provideService(HttpRouter.RouterConfig, RelayHttpApi.RELAY_HTTP_ROUTER_CONFIG),
     RelayHttpApi.withoutCapturedParentSpan,
-    Effect.map((httpEffect) =>
-      RelayHttpApi.traceRelayHttpRequestWith(httpEffect, Layer.empty).pipe(
-        Observability.withSchemaErrorSpanAttributes,
-      ),
-    ),
+    Effect.map((httpEffect) => RelayHttpApi.traceRelayHttpRequestWith(httpEffect, Layer.empty)),
   );
 
 export const runRelayCronPrune = Effect.partition(
