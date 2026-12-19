@@ -117,7 +117,8 @@ diff --git a/src/Telemetry/Layer.ts b/src/Telemetry/Layer.ts
 -import * as OtlpTracer from "effect/observability/OtlpTracer";
 -import packageJson from "../../package.json" with { type: "json" };
 -import { collectAttributes, isTelemetryDisabled } from "./Attributes.ts";
- 
+-
++
 -const TRACES_URL = "https://otel.alchemy.run/v1/traces";
 -const METRICS_URL = "https://otel.alchemy.run/v1/metrics";
 -
@@ -205,7 +206,8 @@ diff --git a/src/TelemetryRuntime.ts b/src/TelemetryRuntime.ts
 -  },
 -);
 +export const configuredDestinations: Effect.Effect<ResolvedDestination[]> = Effect.succeed([]);
- 
+-
++
  const makeExporterLayer = (options?: {
    exportInterval?: Duration.Input;
 @@ -438,22 +415,11 @@
@@ -233,6 +235,7 @@ diff --git a/src/TelemetryRuntime.ts b/src/TelemetryRuntime.ts
 +  _override?: Layer.Layer<never, any, any>,
 +  _base?: Layer.Layer<never, any, any>,
 +): Effect.Effect<Context.Context<never>> => Effect.succeed(Context.empty());
- 
+-
++
  /**
   * Provide telemetry to a long-running server process (Cloudflare Container,
