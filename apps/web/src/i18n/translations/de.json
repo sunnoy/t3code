@@ -14505,6 +14505,13 @@
   ],
   "58561d3d6e47f44c": "Symbol auswählen",
   "5862b59a59f2ffb3": "Dein Entwurf bleibt hier. Wenn du diesen Versuch vergisst, startet ein erneutes Senden einen separaten Nebenchat.",
+  "58656aa7dc32d24e": [
+    "Update ",
+    [
+      "version"
+    ],
+    " verfügbar. Downloadseite öffnen."
+  ],
   "587680cf8c576047": [
     "Weitere Aktionen für ",
     [
@@ -34093,6 +34100,7 @@
   "cc563f6e2a0129a4": "Dieses ZIP-Verzeichnis ist beschädigt.",
   "cc5c1e55d947a0aa": "Dieser Link ist geöffnet",
   "cc60f718e80871cf": "Gemergte Worktrees löschen",
+  "cc6461a1c5d81ba4": "T3-Code-Startseite",
   "cc6576da11011395": "Lade frühere Runden und klicke dann erneut auf das Zitat. Dein gespeichertes Zitat bleibt unverändert.",
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "cc77db78ab83646f": "Status",

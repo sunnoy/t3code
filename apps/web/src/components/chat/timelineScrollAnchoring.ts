@@ -1,5 +1,6 @@
+import type { WorkGroupViewState } from "./timelineRowContext";
 import type { RunFolds } from "@t3tools/client-runtime/work-log/run-folds";
-import type { MessageId, RunId, RunAttemptId } from "@t3tools/contracts/baseSchemas";
+import type { MessageId, RunAttemptId } from "@t3tools/contracts/baseSchemas";
 
 export interface TimelineRunObservation {
   readonly threadKey: string | null;
@@ -96,21 +97,41 @@ export interface RememberedTimelinePosition {
   readonly offsetWithinRow: number;
   readonly scrollOffset: number;
   readonly atEnd: boolean;
-  readonly disclosures?: {
-    readonly runs: RunFolds;
-    readonly workGroups: ReadonlySet<string>;
-    readonly attempts: ReadonlySet<RunAttemptId>;
-    readonly workGroupState: {
-      scrollPositions: Map<string, { readonly entryId: string; readonly offset: number }>;
-      expandedEntries: Set<string>;
-    };
-  };
 }
 
-const rememberedTimelinePositions = new Map<string, RememberedTimelinePosition>();
+export interface TimelineDisclosures {
+  readonly runs: RunFolds;
+  readonly workGroups: ReadonlySet<string>;
+  readonly attempts: ReadonlySet<RunAttemptId>;
+  readonly workGroupState: WorkGroupViewState;
+}
+
+interface RememberedTimelineState {
+  readonly position?: RememberedTimelinePosition;
+  readonly disclosures?: TimelineDisclosures;
+}
+
+const rememberedTimelines = new Map<string, RememberedTimelineState>();
+
+function rememberTimelineState(threadKey: string, state: RememberedTimelineState) {
+  rememberedTimelines.delete(threadKey);
+  rememberedTimelines.set(threadKey, state);
+  if (rememberedTimelines.size > 100) {
+    const oldest = rememberedTimelines.keys().next().value;
+    if (oldest !== undefined) rememberedTimelines.delete(oldest);
+  }
+}
 
 export function readTimelinePosition(threadKey: string) {
-  return rememberedTimelinePositions.get(threadKey);
+  return rememberedTimelines.get(threadKey)?.position;
+}
+
+export function readTimelineDisclosures(threadKey: string) {
+  return rememberedTimelines.get(threadKey)?.disclosures;
+}
+
+export function rememberTimelineDisclosures(threadKey: string, disclosures: TimelineDisclosures) {
+  rememberTimelineState(threadKey, { ...rememberedTimelines.get(threadKey), disclosures });
 }
 
 export function rememberTimelinePosition(
@@ -118,13 +139,8 @@ export function rememberTimelinePosition(
   position: RememberedTimelinePosition,
   liveFollowEnabled: boolean,
 ) {
-  rememberedTimelinePositions.delete(threadKey);
-  rememberedTimelinePositions.set(threadKey, {
-    ...position,
-    atEnd: liveFollowEnabled || position.atEnd,
+  rememberTimelineState(threadKey, {
+    ...rememberedTimelines.get(threadKey),
+    position: { ...position, atEnd: liveFollowEnabled || position.atEnd },
   });
-  if (rememberedTimelinePositions.size > 100) {
-    const oldest = rememberedTimelinePositions.keys().next().value;
-    if (oldest !== undefined) rememberedTimelinePositions.delete(oldest);
-  }
 }

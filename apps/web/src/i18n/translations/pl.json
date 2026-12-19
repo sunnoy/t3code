@@ -16971,6 +16971,13 @@
   ],
   "58561d3d6e47f44c": "Wybierz ikonę",
   "5862b59a59f2ffb3": "Wersja robocza zostanie tutaj. Jeśli zapomnisz tę próbę, ponowne wysłanie rozpocznie osobny czat boczny.",
+  "58656aa7dc32d24e": [
+    "Dostępna jest aktualizacja ",
+    [
+      "version"
+    ],
+    ". Otwórz stronę pobierania."
+  ],
   "587680cf8c576047": [
     "Więcej akcji dla ",
     [
@@ -40368,6 +40375,7 @@
   "cc563f6e2a0129a4": "Ten katalog ZIP jest uszkodzony.",
   "cc5c1e55d947a0aa": "Ten link jest otwarty",
   "cc60f718e80871cf": "Usuwaj scalone worktree",
+  "cc6461a1c5d81ba4": "Strona główna T3C Code",
   "cc6576da11011395": "Wczytaj wcześniejsze tury, a potem kliknij cytat, aby spróbować ponownie. Zapisany cytat jest bez zmian.",
   "cc68f10e6c5a1150": "Agenci ciągle czekają, aż system zwolni pamięć, więc mogą przestać odpowiadać. Zatrzymanie największego agenta pomoże pozostałym.",
   "cc77db78ab83646f": "Status",

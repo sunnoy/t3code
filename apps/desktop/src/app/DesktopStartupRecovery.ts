@@ -66,7 +66,11 @@ export function resolveStartupRecoveryOffer(
   const updateVersion =
     update.downloadedVersion ?? (update.status === "available" ? update.availableVersion : null);
   if (updateVersion !== null && isRecoveryUpdate(update, updateVersion)) {
-    return { _tag: "Update", version: updateVersion, ...(update.manualDownload ? { manualDownload: true } : {}) };
+    return {
+      _tag: "Update",
+      version: updateVersion,
+      ...(update.manualDownload ? { manualDownload: true } : {}),
+    };
   }
   // A newer release can know a key this one refuses; an older one or the releases page cannot help.
   if (kind === "managed-policy") return { _tag: "ManagedPolicy" };

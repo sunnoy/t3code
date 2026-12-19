@@ -1699,9 +1699,10 @@ export const layerProjectRegistration = servedToolkitRegistration(
   ProjectHandlers.layer,
 );
 
-const layerFeedbackToolkit = servedToolkitRegistration(FeedbackToolkit, FeedbackHandlers.layer).pipe(
-  Layer.provide(Feedback.layerDisabled),
-);
+const layerFeedbackToolkit = servedToolkitRegistration(
+  FeedbackToolkit,
+  FeedbackHandlers.layer,
+).pipe(Layer.provide(Feedback.layerDisabled));
 
 export const layerAttachmentToolkit = servedToolkitRegistration(
   AttachmentToolkit,

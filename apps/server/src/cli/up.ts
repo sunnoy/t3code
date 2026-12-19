@@ -45,11 +45,13 @@ export const UpConnectHooks = Context.Reference<{
   readonly hasCloudPublicConfig: boolean;
   readonly linkEnvironmentForConnect: typeof linkEnvironmentForConnect;
   readonly disconnectCloud: typeof disconnectCloud;
+  readonly requireConnectAllowed: typeof requireConnectAllowed;
 }>("@t3tools/server/cli/up/UpConnectHooks", {
   defaultValue: () => ({
     hasCloudPublicConfig,
     linkEnvironmentForConnect,
     disconnectCloud,
+    requireConnectAllowed,
   }),
 });
 
@@ -308,7 +310,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
       }, or use --yes for the default. See \`t3 up --help\`.`,
     });
   }
-  if (routes.connect && !current.connect) yield* requireConnectAllowed;
+  if (routes.connect && !current.connect) yield* connectHooks.requireConnectAllowed;
   if (routes.lan && !current.lan) {
     const policy = yield* ManagedPolicy.ManagedPolicy;
     if (!ManagedLimits.allowsRemoteClients(policy)) {

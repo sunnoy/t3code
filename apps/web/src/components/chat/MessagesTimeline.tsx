@@ -46,7 +46,6 @@ import {
 } from "@t3tools/client-runtime/work-log/run-folds";
 import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/work-log/scroll-anchor";
 import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
-import { flushSync } from "react-dom";
 import { observeResize } from "~/lib/observeResize";
 import { preserveReadingPosition } from "~/lib/preserveReadingPosition";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -98,8 +97,11 @@ import { Skeleton } from "../ui/skeleton";
 import { ExpandedImagePreview } from "./ExpandedImagePreview";
 import {
   CHAT_TIMELINE_ANCHOR_OFFSET,
+  readTimelineDisclosures,
   readTimelinePosition,
+  type TimelineDisclosures,
   type RememberedTimelinePosition,
+  rememberTimelineDisclosures,
   rememberTimelinePosition,
 } from "./timelineScrollAnchoring";
 import { AssistantSelectionToolbar } from "./AssistantSelectionToolbar";
@@ -129,7 +131,6 @@ import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { TooltipProvider, TooltipScrollDismissArea } from "../ui/tooltip";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
-import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
@@ -190,13 +191,15 @@ import { serverEnvironment } from "../../state/server";
 function timelineListStateFor(identity: string): {
   readonly identity: string;
   readonly rememberedPosition: RememberedTimelinePosition | undefined;
+  readonly disclosures: TimelineDisclosures | undefined;
   readonly workGroupViewState: WorkGroupViewState;
 } {
-  const rememberedPosition = readTimelinePosition(identity);
+  const disclosures = readTimelineDisclosures(identity);
   return {
     identity,
-    rememberedPosition,
-    workGroupViewState: rememberedPosition?.disclosures?.workGroupState ?? {
+    rememberedPosition: readTimelinePosition(identity),
+    disclosures,
+    workGroupViewState: disclosures?.workGroupState ?? {
       scrollPositions: new Map(),
       expandedEntries: new Set(),
     },
@@ -245,6 +248,8 @@ function TimelineListFooter({
 }
 
 const EMPTY_TIMELINE_SKILLS: ReadonlyArray<ProviderMentionSkill> = [];
+// Avoid smooth multi-frame scroll animations during streaming: each grown line would drive
+// repeated onScroll callbacks and layout reads over the HiDPI timeline.
 const TIMELINE_MAINTAIN_SCROLL_AT_END = {
   animated: false,
   on: {
@@ -256,10 +261,6 @@ const TIMELINE_MAINTAIN_SCROLL_AT_END = {
 } as const satisfies MaintainScrollAtEndOptions;
 const EMPTY_RUN_IDS: ReadonlySet<RunId> = new Set();
 const EMPTY_TIMELINE_ENTRIES: ReadonlyArray<TimelineEntry> = [];
-// Avoid smooth multi-frame scroll animations during streaming: each grown line would drive
-// repeated onScroll callbacks and layout reads over the HiDPI timeline.
-const TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH = TIMELINE_MAINTAIN_SCROLL_AT_END;
-
 const CITED_HISTORY_LOADING: CitedHistory = { _tag: "loading" };
 
 export interface MessagesTimelineHistoryControls {
@@ -534,13 +535,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
     findOpenAtOpening: findOpen,
   }));
   const [runFolds, setRunFolds] = useState(
-    () => listState.rememberedPosition?.disclosures?.runs ?? INITIAL_RUN_FOLDS,
+    () => listState.disclosures?.runs ?? INITIAL_RUN_FOLDS,
   );
   const [expandedWorkGroupIds, setExpandedWorkGroupIds] = useState<ReadonlySet<string>>(
-    () => listState.rememberedPosition?.disclosures?.workGroups ?? new Set(),
+    () => listState.disclosures?.workGroups ?? new Set(),
   );
   const [expandedAttemptIds, setExpandedAttemptIds] = useState<ReadonlySet<RunAttemptId>>(
-    () => listState.rememberedPosition?.disclosures?.attempts ?? new Set(),
+    () => listState.disclosures?.attempts ?? new Set(),
   );
   // A list that opens on a thread with find open takes the opening step below,
   // so the restore runs and releases follow once for find.
@@ -551,7 +552,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const restoringThreadPosition = positionedThreadKey !== listIdentityKey;
   const [alignedThreadKey, setAlignedThreadKey] = useState<string | null>(null);
-  const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [settlingListIdentity, setSettlingListIdentity] = useState<string | null>(listIdentityKey);
   const [playingAudioRows, setPlayingAudioRows] = useState<ReadonlyMap<HTMLAudioElement, string>>(
     () => new Map(),
@@ -561,7 +561,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   let paintedExpandedWorkGroupIds = expandedWorkGroupIds;
   let paintedExpandedAttemptIds = expandedAttemptIds;
   const identityChanged = listState.identity !== listIdentityKey;
-  const { rememberedPosition, workGroupViewState } = identityChanged
+  const { rememberedPosition, disclosures, workGroupViewState } = identityChanged
     ? timelineListStateFor(listIdentityKey)
     : listState;
   if (identityChanged) {
@@ -569,6 +569,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     setListState({
       identity: listIdentityKey,
       rememberedPosition,
+      disclosures,
       workGroupViewState,
       findOpenAtOpening: findOpen,
     });
@@ -577,13 +578,28 @@ const ConversationTimeline = memo(function ConversationTimeline({
     // A viewer pinned in another thread must not keep live follow off here,
     // nor when that thread comes back.
     setFullscreenAppRowId(null);
-    paintedRunFolds = rememberedPosition?.disclosures?.runs ?? INITIAL_RUN_FOLDS;
-    paintedExpandedWorkGroupIds = rememberedPosition?.disclosures?.workGroups ?? new Set();
-    paintedExpandedAttemptIds = rememberedPosition?.disclosures?.attempts ?? new Set();
+    paintedRunFolds = disclosures?.runs ?? INITIAL_RUN_FOLDS;
+    paintedExpandedWorkGroupIds = disclosures?.workGroups ?? new Set();
+    paintedExpandedAttemptIds = disclosures?.attempts ?? new Set();
     setRunFolds(paintedRunFolds);
     setExpandedWorkGroupIds(paintedExpandedWorkGroupIds);
     setExpandedAttemptIds(paintedExpandedAttemptIds);
   }
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors committed disclosures to the thread cache even when a switch happens without a scroll
+  useLayoutEffect(() => {
+    rememberTimelineDisclosures(listIdentityKey, {
+      runs: paintedRunFolds,
+      workGroups: paintedExpandedWorkGroupIds,
+      attempts: paintedExpandedAttemptIds,
+      workGroupState: workGroupViewState,
+    });
+  }, [
+    listIdentityKey,
+    paintedRunFolds,
+    paintedExpandedWorkGroupIds,
+    paintedExpandedAttemptIds,
+    workGroupViewState,
+  ]);
   const citationThreadRef = parseScopedThreadKey(routeThreadKey);
   const openPullRequest = useOpenPrLink(citationThreadRef ?? undefined);
   const [minimapStripMap] = useState(() => new Map<string, HTMLSpanElement>());
@@ -784,19 +800,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     rememberedPosition?.atEnd !== false &&
     lastUserMessageRowIndex(rows) >= 0;
   const opensAwayFromEnd = rememberedPosition?.atEnd === false || anchorLastUserMessage;
-  // A shrinking bottom inset is a layout settle: it can reveal an earlier row whose measured
-  // height the animated follow only chases, so the end follows instantly until new rows land.
-  const [insetShrink, setInsetShrink] = useState({
-    inset: contentInsetEndAdjustment,
-    rows: null as ReadonlyArray<MessagesTimelineRow> | null,
-  });
-  if (insetShrink.inset !== contentInsetEndAdjustment) {
-    setInsetShrink({
-      inset: contentInsetEndAdjustment,
-      rows: contentInsetEndAdjustment < insetShrink.inset ? rows : insetShrink.rows,
-    });
-  }
-  const insetSettling = insetShrink.rows === rows;
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
   useEffect(
@@ -1144,12 +1147,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
           offsetWithinRow: element.getBoundingClientRect().top - row.getBoundingClientRect().top,
           scrollOffset: element.scrollTop,
           atEnd: isAtEnd,
-          disclosures: {
-            runs: paintedRunFolds,
-            workGroups: paintedExpandedWorkGroupIds,
-            attempts: paintedExpandedAttemptIds,
-            workGroupState: workGroupViewState,
-          },
         };
         lastRememberedRef.current = { data: rows, threadKey: listIdentityKey, position: measured };
         rememberTimelinePosition(listIdentityKey, measured, followingEnd);
@@ -1162,10 +1159,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
     threadKey: string;
     followingEnd: boolean;
   } | null>(null);
+  const resizeContentObserverRef = useRef<(() => void) | null>(null);
+  const stopResizeContentObserver = () => {
+    resizeContentObserverRef.current?.();
+    resizeContentObserverRef.current = null;
+  };
   // A follow release without a scroll after it would leave the position
   // remembered as following. Also flip any queued scroll measurement so it
   // cannot overwrite the release on the next animation frame.
   const rememberReleasedPosition = () => {
+    stopResizeContentObserver();
     if (rememberPositionPendingRef.current !== null) {
       rememberPositionPendingRef.current.followingEnd = false;
     }
@@ -1425,17 +1428,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     !liveFollowEnabled ||
     fullscreenAppRowId !== null
       ? false
-      : isWorking &&
-          !syncing &&
-          !prefersReducedMotion &&
-          settlingListIdentity === null &&
-          !insetSettling
-        ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
-        : TIMELINE_MAINTAIN_SCROLL_AT_END;
-  // Legend animates every end pin of an animated list and queues resize pins behind a running
-  // smooth scroll, so narrowing the timeline or shrinking its height pushes the live end away.
-  // The scroll observer fires before Legend's item ResizeObserver, so also pin after rewrapped
-  // rows finish measuring in the same frame before paint.
+      : TIMELINE_MAINTAIN_SCROLL_AT_END;
+  // The scroll observer runs before Legend measures rewrapped rows. Pin again after they resize.
   const listViewportSizeRef = useRef<{ readonly width: number; readonly height: number } | null>(
     null,
   );
@@ -1451,10 +1445,18 @@ const ConversationTimeline = memo(function ConversationTimeline({
     layoutResizeResetFrameRef.current = requestAnimationFrame(() => {
       layoutResizeResetFrameRef.current = null;
       layoutResizedRef.current = false;
+      stopResizeContentObserver();
     });
   };
+  const snapResizeToEnd = useStableCallback((list: LegendListRef) => {
+    if (listRef.current !== list || !maintainScrollAtEnd) return;
+    const viewport = list.getScrollableNode();
+    if (!viewport) return;
+    const end = viewport.scrollHeight - viewport.clientHeight;
+    if (end - viewport.scrollTop > 1) viewport.scrollTo({ top: end, behavior: "instant" });
+  });
   const pinEndOnResize = useStableCallback((previousHeight?: number) => {
-    if (maintainScrollAtEnd !== TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH) return;
+    if (!maintainScrollAtEnd) return;
     const list = listRef.current;
     if (!list) return;
     const state = list.getState();
@@ -1466,12 +1468,20 @@ const ConversationTimeline = memo(function ConversationTimeline({
       return;
     }
     if (pendingResizePinRef.current) return;
+    if (previousHeight !== undefined && !state.isFollowingEnd) list.cancelScroll();
     pendingResizePinRef.current = true;
     queueMicrotask(() => {
       pendingResizePinRef.current = false;
-      if (listRef.current !== list) return;
-      flushSync(() => void list.scrollToEnd({ animated: false }));
+      snapResizeToEnd(list);
     });
+    if (resizeContentObserverRef.current !== null) return;
+    const scroller = list.getNativeScrollRef();
+    const content = scroller && "getContentNode" in scroller ? scroller.getContentNode?.() : null;
+    if (!content) return;
+    // oxlint-disable-next-line t3code/no-raw-resize-observer -- runs after the shared layout observer and updates only the native scroll offset
+    const observer = new ResizeObserver(() => snapResizeToEnd(list));
+    resizeContentObserverRef.current = () => observer.disconnect();
+    observer.observe(content);
   });
   const pinEndOnViewportResize = useStableCallback(
     (event: { nativeEvent: { layout: { width: number; height: number } } }) => {
@@ -1758,6 +1768,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       listViewportSizeRef.current = null;
       laneWidthRef.current = null;
       layoutResizedRef.current = false;
+      stopResizeContentObserver();
       listRef.current = null;
       registerTimeline?.(null);
       setTimelineScrollNode(null);

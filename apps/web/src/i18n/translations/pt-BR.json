@@ -14483,6 +14483,13 @@
   ],
   "58561d3d6e47f44c": "Selecionar ícone",
   "5862b59a59f2ffb3": "Seu rascunho ficará aqui. Se você esquecer esta tentativa, o próximo envio iniciará outro chat lateral.",
+  "58656aa7dc32d24e": [
+    "A atualização ",
+    [
+      "version"
+    ],
+    " está disponível. Abra a página de download."
+  ],
   "587680cf8c576047": [
     "Mais ações para ",
     [
@@ -34041,6 +34048,7 @@
   "cc563f6e2a0129a4": "Este diretório ZIP está danificado.",
   "cc5c1e55d947a0aa": "Este link está aberto",
   "cc60f718e80871cf": "Excluir worktrees mesclados",
+  "cc6461a1c5d81ba4": "Início do T3C Code",
   "cc6576da11011395": "Carregue os turnos anteriores e clique na citação para tentar novamente. Sua citação salva não mudou.",
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "cc77db78ab83646f": "Status",

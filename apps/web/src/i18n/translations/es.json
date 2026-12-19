@@ -14500,6 +14500,13 @@
   ],
   "58561d3d6e47f44c": "Seleccionar icono",
   "5862b59a59f2ffb3": "Tu borrador se conservará aquí. Si olvidas este intento, al volver a enviar se iniciará un chat lateral aparte.",
+  "58656aa7dc32d24e": [
+    "Actualización ",
+    [
+      "version"
+    ],
+    " disponible. Abre la página de descarga."
+  ],
   "587680cf8c576047": [
     "Más acciones para ",
     [
@@ -34081,6 +34088,7 @@
   "cc563f6e2a0129a4": "Este directorio ZIP está dañado.",
   "cc5c1e55d947a0aa": "Este enlace está abierto",
   "cc60f718e80871cf": "Eliminar los worktrees fusionados",
+  "cc6461a1c5d81ba4": "Inicio de T3C Code",
   "cc6576da11011395": "Carga los turnos anteriores y vuelve a hacer clic en la cita. Tu cita guardada no cambia.",
   "cc68f10e6c5a1150": "Los agentes esperan una y otra vez mientras el sistema libera memoria, así que pueden dejar de responder. Detener el agente más grande ayuda al resto.",
   "cc77db78ab83646f": "Estado",

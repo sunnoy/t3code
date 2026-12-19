@@ -585,13 +585,13 @@ describe("MessagesTimeline work rows", () => {
       viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
     await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
     using scrollTo = vi.spyOn(viewport, "scrollTo");
-    const pinnedEnd = (behavior: ScrollBehavior) =>
+    const pinnedEnd = () =>
       vi.waitFor(() => {
-        expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior }));
+        expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "instant" }));
         expect(distanceFromEnd()).toBeLessThan(2);
       });
 
-    // Read after Legend's resize observers and their microtasks, before the frame paints.
+    // Read after Legend's viewport resize observers and their microtasks, before paint.
     const distanceAfterResize = (change: () => void) =>
       new Promise<number>((resolve) => {
         const observer = new ResizeObserver(() => {
@@ -602,28 +602,28 @@ describe("MessagesTimeline work rows", () => {
         change();
       });
 
-    // Start a smooth streaming pin, then narrow the viewport while it is running.
+    // Stream a reply and verify the end pin completes without an animation.
     await screen.rerender(
       <MessagesTimeline {...props} timelineEntries={[...entries, reply("first")]} />,
     );
-    await vi.waitFor(() =>
-      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" })),
-    );
+    await pinnedEnd();
+    scrollTo.mockClear();
     expect(
       await distanceAfterResize(() => {
         container.style.width = "380px";
       }),
     ).toBeLessThan(2);
-    await pinnedEnd("instant");
+    await pinnedEnd();
+    scrollTo.mockClear();
 
-    // Normal streaming growth with a steady viewport still scrolls smoothly.
+    // Streaming growth with a steady viewport also pins immediately.
     await screen.rerender(
       <MessagesTimeline
         {...props}
         timelineEntries={[...entries, reply("first"), reply("second")]}
       />,
     );
-    await pinnedEnd("smooth");
+    await pinnedEnd();
 
     // Shrinking height (terminal drawer) pins immediately, including concurrent row growth
     // and while scrollToOffset temporarily clears Legend's isFollowingEnd.
@@ -646,9 +646,14 @@ describe("MessagesTimeline work rows", () => {
       }),
     ).toBeLessThan(2);
 
+    expect(scrollTo).not.toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
     // A reader scrolled up in history is never pulled back to the end on resize.
     viewport.scrollTop = 0;
-    await vi.waitFor(() => expect(props.listRef.current!.getState().isFollowingEnd).toBe(false));
+    await vi.waitFor(() => {
+      const state = props.listRef.current!.getState();
+      expect(state.scroll).toBeLessThan(2);
+      expect(state.isFollowingEnd).toBe(false);
+    });
     scrollTo.mockClear();
     expect(
       await distanceAfterResize(() => {

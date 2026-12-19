@@ -14528,6 +14528,13 @@
   ],
   "58561d3d6e47f44c": "Select icon",
   "5862b59a59f2ffb3": "Your draft will stay here. If you forget this attempt, sending again starts a separate side chat.",
+  "58656aa7dc32d24e": [
+    "Update ",
+    [
+      "version"
+    ],
+    " available. Open the download page."
+  ],
   "587680cf8c576047": [
     "More actions for ",
     [
@@ -34117,6 +34124,7 @@
   "cc563f6e2a0129a4": "This ZIP directory is damaged.",
   "cc5c1e55d947a0aa": "This link is open",
   "cc60f718e80871cf": "Delete merged worktrees",
+  "cc6461a1c5d81ba4": "T3C Code home",
   "cc6576da11011395": "Load earlier turns, then click the citation to try again. Your saved quote is unchanged.",
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "cc77db78ab83646f": "Status",

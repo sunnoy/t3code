@@ -14471,6 +14471,13 @@
   ],
   "58561d3d6e47f44c": "Välj ikon",
   "5862b59a59f2ffb3": "Ditt utkast finns kvar här. Om du glömmer det här försöket startar en ny sidochatt nästa gång du skickar meddelandet.",
+  "58656aa7dc32d24e": [
+    "Uppdatering ",
+    [
+      "version"
+    ],
+    " är tillgänglig. Öppna nedladdningssidan."
+  ],
   "587680cf8c576047": [
     "Fler åtgärder för ",
     [
@@ -33994,6 +34001,7 @@
   "cc563f6e2a0129a4": "Den här ZIP-katalogen är skadad.",
   "cc5c1e55d947a0aa": "Den här länken är öppen",
   "cc60f718e80871cf": "Ta bort mergade worktrees",
+  "cc6461a1c5d81ba4": "T3C Code start",
   "cc6576da11011395": "Läs in tidigare omgångar och klicka sedan på citatet för att försöka igen. Ditt sparade citat är oförändrat.",
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "cc77db78ab83646f": "Status",

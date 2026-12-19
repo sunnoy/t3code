@@ -14438,6 +14438,13 @@
   ],
   "58561d3d6e47f44c": "Sélectionner une icône",
   "5862b59a59f2ffb3": "Votre brouillon restera ici. Si vous oubliez cette tentative, un nouvel envoi ouvrira une autre discussion parallèle.",
+  "58656aa7dc32d24e": [
+    "La mise à jour ",
+    [
+      "version"
+    ],
+    " est disponible. Ouvrez la page de téléchargement."
+  ],
   "587680cf8c576047": [
     "Plus d’actions pour ",
     [
@@ -33900,6 +33907,7 @@
   "cc563f6e2a0129a4": "Ce répertoire ZIP est endommagé.",
   "cc5c1e55d947a0aa": "Ce lien est ouvert",
   "cc60f718e80871cf": "Supprimer les worktrees fusionnés",
+  "cc6461a1c5d81ba4": "Accueil T3C Code",
   "cc6576da11011395": "Chargez les tours précédents, puis cliquez sur la citation pour réessayer. Votre citation enregistrée n’a pas changé.",
   "cc68f10e6c5a1150": "Les agents attendent sans cesse que le système libère de la mémoire, ils peuvent donc cesser de répondre. Arrêter le plus gros agent aide les autres.",
   "cc77db78ab83646f": "État",

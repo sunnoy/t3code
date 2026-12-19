@@ -370,6 +370,7 @@
       }
     ]
   ],
+  "030240efad5e8b87": "T3 Connect no está disponible.",
   "0302492a8e7eef53": "Insertar línea nueva",
   "030538df41d600c2": [
     "Reabre esta ",
@@ -8454,13 +8455,6 @@
   "5280dada1f877583": "Compartir respuesta",
   "52820fec157bb739": "La solicitud sigue en espera. Inténtalo de nuevo.",
   "5289ecdc32c9f73d": "Muestra la respuesta cuando el agente termina.",
-  "529a904149d3529b": [
-    "Cuando la app se conecta a un equipo mediante ",
-    [
-      "product"
-    ],
-    ", registra cuánto tardó cada paso, cualquier tipo de error, un ID para esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
-  ],
   "52ac6b901825e792": [
     [
       "title"
@@ -21741,7 +21735,6 @@
       "name"
     ]
   ],
-  "ca49803f0ea85df9": "Diagnóstico de conexión",
   "ca4a81232e0343af": "No se pudo enviar el mensaje del chat lateral.",
   "ca4c9a2f87404e30": "Máquinas",
   "ca61934875e62c42": "Iniciando",
