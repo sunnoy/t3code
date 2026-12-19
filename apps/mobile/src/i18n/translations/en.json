@@ -1051,6 +1051,7 @@
   "fa96493137f6517a": "Could not update the environment's Live Activity preference.",
   "1f20368626cd44e0": ["Could not update the environment's Live Activity preference: ", ["detail"]],
   "80f2e896f90df81a": "The environment is not connected.",
+  "030240efad5e8b87": "T3 Connect is unavailable.",
   "9136892ded43caed": "Could not turn on agent activity publishing.",
   "8ff401289f9af99e": ["Could not turn on agent activity publishing: ", ["detail"]],
   "f8df23da823ee450": "Could not obtain environment link proof.",

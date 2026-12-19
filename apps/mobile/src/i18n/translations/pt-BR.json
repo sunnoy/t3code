@@ -1064,6 +1064,7 @@
     ["detail"]
   ],
   "80f2e896f90df81a": "O ambiente não está conectado.",
+  "030240efad5e8b87": "O T3 Connect está indisponível.",
   "9136892ded43caed": "Não foi possível ativar a publicação da atividade do agente.",
   "8ff401289f9af99e": ["Não foi possível ativar a publicação da atividade do agente: ", ["detail"]],
   "f8df23da823ee450": "Não foi possível obter a prova de vínculo do ambiente.",

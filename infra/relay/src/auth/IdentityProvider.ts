@@ -42,8 +42,7 @@ export class IdentityProvider extends Context.Service<
 
 const makeClerk = Effect.gen(function* () {
   const config = yield* RelayConfiguration.RelayConfiguration;
-  const makeClient = () =>
-    createRelayClerkClient(config);
+  const makeClient = () => createRelayClerkClient(config);
 
   return IdentityProvider.of({
     verifySessionToken: Effect.fn("IdentityProvider.verifySessionToken")(function* (token) {

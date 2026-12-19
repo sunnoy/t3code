@@ -1064,6 +1064,7 @@
     ["detail"]
   ],
   "80f2e896f90df81a": "El entorno no está conectado.",
+  "030240efad5e8b87": "T3 Connect no está disponible.",
   "9136892ded43caed": "No se pudo activar la publicación de la actividad del agente.",
   "8ff401289f9af99e": [
     "No se pudo activar la publicación de la actividad del agente: ",
@@ -2208,12 +2209,6 @@
   "f1717c61ed32a017": "No se pudo cargar la página.",
   "c6b699978e3dfc11": "No se pudieron cargar los documentos legales",
   "0b069aa27d11360d": "Intentar de nuevo",
-  "ca49803f0ea85df9": "Diagnóstico de conexión",
-  "529a904149d3529b": [
-    "Cuando la app se conecta a un equipo mediante ",
-    ["product"],
-    ", registra cuánto tardó cada paso, cualquier tipo de error, un ID para esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
-  ],
   "ae81653f020635c8": "Enviar trazas de conexión",
   "16f7045d6e848fd9": "Fallos al iniciar",
   "f10fcce752292110": "Leyendo registro de fallos…",

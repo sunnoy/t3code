@@ -158,7 +158,7 @@ export function useThreadActionMenu(input: {
         // With Labs off, an open window still offers its way back.
         canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
         isPoppedOut: wasPoppedOut,
-                isInSessionTabs: isThreadInSessionTabs(threadRef),
+        isInSessionTabs: isThreadInSessionTabs(threadRef),
         canRename: onStartRename !== undefined,
         ...(groups ? { grouped: !!thread.group, groups } : {}),
         branch: thread.branch ?? null,
