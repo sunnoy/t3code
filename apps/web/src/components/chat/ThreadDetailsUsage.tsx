@@ -1,12 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type {
-  ServerProviderUsageWindow,
-  UsageLimitSourceSnapshots,
-} from "@t3tools/contracts/providerUsageLimits";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  AuthProvidersManageScope,
+  type EnvironmentId,
+  type ProviderInstanceId,
+  type ProviderTurnId,
+  type ServerProvider,
+  type ServerProviderUsageWindow,
+  type ThreadId,
+  type UsageLimitSourceSnapshots,
+} from "@t3tools/contracts";
 import {
   type LimitPace,
   type LimitPoolMember,
@@ -22,11 +26,12 @@ import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useThreadVisibleTurnItems } from "../../state/entities";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
@@ -53,6 +58,16 @@ import {
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,
 } from "./ThreadDetailsUsage.logic";
+import {
+  deriveThreadTokenMetrics,
+  estimateTurnStreamedTokens,
+  findRunningProviderTurn,
+  formatTokenSpeed,
+  type ThreadTokenMetricsSource,
+} from "./threadTokenMetrics.logic";
+
+const neverSubscribe = () => () => {};
+const zeroSnapshot = () => 0;
 
 const LegacyCollapsedLimitGroups = Schema.Array(Schema.String);
 const isLegacyCollapsed = Schema.is(LegacyCollapsedLimitGroups);
@@ -72,9 +87,10 @@ export interface ThreadDetailsUsageInput {
   readonly model: string | null;
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
+  readonly tokenMetricsSource?: ThreadTokenMetricsSource | null | undefined;
 }
 
-export type UsageTone = "error" | "warning" | null;
+export type UsageTone = "error" | "warning" | "success" | "info" | null;
 
 function limitTone(left: number, ahead: boolean): UsageTone {
   if (left <= 10) return "error";
@@ -92,7 +108,7 @@ export function ThreadDetailsUsage({
   model,
   sources,
   cwd,
-}: Omit<ThreadDetailsUsageInput, "contextWindow"> & {
+}: Omit<ThreadDetailsUsageInput, "contextWindow" | "tokenMetricsSource"> & {
   readonly environmentId: EnvironmentId;
   readonly cwd: string | null;
 }) {
@@ -345,15 +361,104 @@ function UsageAccessRow({
   );
 }
 
-/** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
-  const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
+function SpeedUsageRow({
+  tokensPerSecond,
+  speedFillPercent,
+  isLive,
+  locale,
+}: {
+  readonly tokensPerSecond: number;
+  readonly speedFillPercent: number | null;
+  readonly isLive: boolean;
+  readonly locale: string | undefined;
+}) {
+  const gt = useGT();
+  return (
+    <UsageRow
+      label={gt({ context: "token generation speed row label" })`Speed`}
+      fill={speedFillPercent}
+      tone={isLive ? "info" : null}
+      muted={!isLive}
+      value={formatTokenSpeed(tokensPerSecond, locale)}
+      valuePrefix={
+        isLive ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-info" /> : null
+      }
+      tooltip={null}
+    />
+  );
+}
+
+/** Mounted only while a running turn has not pushed live outputTokens yet (e.g. ACP). */
+function LiveEstimateSpeedRow({
+  environmentId,
+  threadId,
+  turnId,
+  tokenMetricsSource,
+  contextWindow,
+  nowMs,
+  locale,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly turnId: ProviderTurnId;
+  readonly tokenMetricsSource: ThreadTokenMetricsSource;
+  readonly contextWindow: ContextWindowSnapshot | null;
+  readonly nowMs: number;
+  readonly locale: string | undefined;
+}) {
+  const visibleItems = useThreadVisibleTurnItems(scopeThreadRef(environmentId, threadId));
+  const estimatedTokens = estimateTurnStreamedTokens(turnId, visibleItems);
+  const metrics = deriveThreadTokenMetrics({
+    source: tokenMetricsSource,
+    contextWindow,
+    nowMs,
+    streamedOutputTokensOverride: estimatedTokens,
+  });
+  if (metrics.tokensPerSecond === null) return null;
+  return (
+    <SpeedUsageRow
+      tokensPerSecond={metrics.tokensPerSecond}
+      speedFillPercent={metrics.speedFillPercent}
+      isLive={metrics.isLive}
+      locale={locale}
+    />
+  );
+}
+
+/** The thread's context window, cache hit rate, and token speed. */
+export function ThreadDetailsContext({
+  usage,
+  environmentId,
+  threadId,
+  tokenMetricsSource = null,
+}: {
+  readonly usage: ContextWindowSnapshot | null;
+  readonly environmentId?: EnvironmentId | undefined;
+  readonly threadId?: ThreadId | undefined;
+  readonly tokenMetricsSource?: ThreadTokenMetricsSource | null | undefined;
+}) {
+  const hasRunningTurn = findRunningProviderTurn(tokenMetricsSource) !== null;
+  const tickMs = useSyncExternalStore(
+    hasRunningTurn ? secondTick.subscribe : neverSubscribe,
+    hasRunningTurn ? secondTick.getSnapshot : zeroSnapshot,
+    zeroSnapshot,
+  );
+  const nowMs =
+    hasRunningTurn && environmentId !== undefined ? toServerClock(environmentId, tickMs) : tickMs;
+  const metrics = deriveThreadTokenMetrics({
+    source: tokenMetricsSource,
+    contextWindow: usage,
+    nowMs,
+  });
+
+  const maxTokens =
+    usage !== null && usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
-    maxTokens !== null && usage.usedPercentage !== null
+    usage !== null && maxTokens !== null && usage.usedPercentage !== null
       ? Math.round(Math.max(0, Math.min(100, usage.usedPercentage)))
       : null;
-  const threshold = usage.autoCompactThreshold ?? null;
-  const { inputTokens = null, cachedInputTokens = null, outputTokens = null } = usage;
+  const threshold = usage?.autoCompactThreshold ?? null;
+  const { inputTokens = null, cachedInputTokens = null, outputTokens = null } = usage ?? {};
   const tick =
     maxTokens !== null && threshold !== null && threshold > 0 && threshold < maxTokens
       ? (threshold / maxTokens) * 100
@@ -361,7 +466,22 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
-  const usedTokens = formatContextWindowTokens(usage.usedTokens, locale);
+  const usedTokens = usage !== null ? formatContextWindowTokens(usage.usedTokens, locale) : null;
+  const useLiveEstimate =
+    metrics.liveEstimateTurnId !== null &&
+    tokenMetricsSource !== null &&
+    environmentId !== undefined &&
+    threadId !== undefined;
+
+  if (
+    usage === null &&
+    metrics.cacheHitPercent === null &&
+    metrics.tokensPerSecond === null &&
+    !useLiveEstimate
+  ) {
+    return null;
+  }
+
   // NVDA splits browse mode lines at 100 characters, so the spoken details stay shorter than the tooltip.
   const description = [
     maxTokens !== null
@@ -384,6 +504,15 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
         })`Compacts at ${{ tokens: formatContextWindowTokens(threshold, locale) }}`
       : null,
   ].filter((detail) => detail !== null);
+  const cacheTone: UsageTone =
+    metrics.cacheHitPercent === null
+      ? null
+      : metrics.cacheHitPercent >= 70
+        ? "success"
+        : metrics.cacheHitPercent < 50
+          ? "warning"
+          : null;
+
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
@@ -392,51 +521,81 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
       data-thread-details-compact-rows
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
-        <UsageRow
-          label={gt({ context: "context window row label" })`Context`}
-          fill={used}
-          tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
-          tick={tick}
-          muted
-          value={
-            maxTokens !== null
-              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
-              : usedTokens
-          }
-          ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
-          description={description}
-          tooltip={
-            <>
-              <span className="text-foreground">
-                {used !== null
-                  ? gt`Context: ${{ used }}% used`
-                  : gt`Context: ${{ usedTokens }} tokens used`}
-              </span>
-              {maxTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
+        {usage !== null && usedTokens !== null ? (
+          <UsageRow
+            label={gt({ context: "context window row label" })`Context`}
+            fill={used}
+            tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
+            tick={tick}
+            muted
+            value={
+              maxTokens !== null
+                ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
+                : usedTokens
+            }
+            ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
+            description={description}
+            tooltip={
+              <>
+                <span className="text-foreground">
+                  {used !== null
+                    ? gt`Context: ${{ used }}% used`
+                    : gt`Context: ${{ usedTokens }} tokens used`}
                 </span>
-              ) : null}
-              {inputTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {cachedInputTokens !== null && cachedInputTokens > 0
-                    ? gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}, ${{ cached: cachedInputTokens.toLocaleString(locale) }} cached`
-                    : gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}`}
-                </span>
-              ) : null}
-              {outputTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {gt`Output: ${{ tokens: outputTokens.toLocaleString(locale) }}`}
-                </span>
-              ) : null}
-              {threshold !== null && threshold > 0 ? (
-                <span className="text-muted-foreground">
-                  {formatContextWindowCompactionMessage(threshold, m, locale)}
-                </span>
-              ) : null}
-            </>
-          }
-        />
+                {maxTokens !== null ? (
+                  <span className="text-muted-foreground">
+                    {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
+                  </span>
+                ) : null}
+                {inputTokens !== null ? (
+                  <span className="text-muted-foreground">
+                    {cachedInputTokens !== null && cachedInputTokens > 0
+                      ? gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}, ${{ cached: cachedInputTokens.toLocaleString(locale) }} cached`
+                      : gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}`}
+                  </span>
+                ) : null}
+                {outputTokens !== null ? (
+                  <span className="text-muted-foreground">
+                    {gt`Output: ${{ tokens: outputTokens.toLocaleString(locale) }}`}
+                  </span>
+                ) : null}
+                {threshold !== null && threshold > 0 ? (
+                  <span className="text-muted-foreground">
+                    {formatContextWindowCompactionMessage(threshold, m, locale)}
+                  </span>
+                ) : null}
+              </>
+            }
+          />
+        ) : null}
+        {metrics.cacheHitPercent !== null ? (
+          <UsageRow
+            label={gt({ context: "prompt cache hit rate row label" })`Cache`}
+            fill={metrics.cacheHitPercent}
+            tone={cacheTone}
+            muted={cacheTone === null}
+            value={`${metrics.cacheHitPercent}%`}
+            tooltip={null}
+          />
+        ) : null}
+        {useLiveEstimate && metrics.liveEstimateTurnId !== null ? (
+          <LiveEstimateSpeedRow
+            environmentId={environmentId}
+            threadId={threadId}
+            turnId={metrics.liveEstimateTurnId}
+            tokenMetricsSource={tokenMetricsSource}
+            contextWindow={usage}
+            nowMs={nowMs}
+            locale={locale}
+          />
+        ) : metrics.tokensPerSecond !== null ? (
+          <SpeedUsageRow
+            tokensPerSecond={metrics.tokensPerSecond}
+            speedFillPercent={metrics.speedFillPercent}
+            isLive={metrics.isLive}
+            locale={locale}
+          />
+        ) : null}
       </div>
     </ThreadDetailsSection>
   );
@@ -618,9 +777,10 @@ export function UsageRow({
   tone,
   tick = null,
   value,
+  valuePrefix = null,
   ariaValue = value,
   description = [],
-  tooltip,
+  tooltip = null,
   muted = false,
   opensUsage = false,
 }: {
@@ -631,24 +791,88 @@ export function UsageRow({
   /** A marker on the bar, from 0 to 100. */
   readonly tick?: number | null;
   readonly value: string;
+  readonly valuePrefix?: ReactNode;
   readonly ariaValue?: string;
   /** Tooltip details a screen reader reads after the value, as part of the row's name. */
   readonly description?: readonly string[];
-  readonly tooltip: ReactNode;
+  readonly tooltip?: ReactNode | null;
   readonly muted?: boolean;
   readonly opensUsage?: boolean;
 }) {
   const gt = useGT();
+  const interactive = tooltip != null || opensUsage;
   // A description is only read on focus, so NVDA browse mode would skip these details.
   const rowProps = {
     "aria-label": [gt`${{ label }}: ${{ value: ariaValue }}`, ...description].join(". "),
     className: cn(
-      "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
+      "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none",
+      interactive &&
+        "hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
       opensUsage
         ? "group cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
         : "cursor-default",
     ),
   };
+  const content = (
+    <>
+      <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">
+        {label}
+      </span>
+      {fill !== null ? (
+        <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
+          {fill > 0 ? (
+            <span
+              className={cn(
+                "absolute inset-y-0 left-0 rounded-full",
+                "forced-colors:bg-[Highlight]",
+                tone === "error"
+                  ? "bg-error"
+                  : tone === "warning"
+                    ? "bg-warning"
+                    : tone === "success"
+                      ? "bg-success"
+                      : tone === "info"
+                        ? "bg-info"
+                        : muted
+                          ? "bg-muted-foreground"
+                          : "bg-foreground/80",
+              )}
+              style={{ width: `max(${fill}%, 6px)` }}
+            />
+          ) : null}
+          {tick !== null ? (
+            <span
+              aria-hidden
+              className="absolute -top-[3px] h-[9px] w-px -translate-x-1/2 bg-foreground/75"
+              style={{ left: `clamp(0.5px, ${tick}%, calc(100% - 0.5px))` }}
+            />
+          ) : null}
+        </span>
+      ) : null}
+      <span
+        className={cn(
+          // Text-only rows span the bar column so they never widen the shared value column.
+          "inline-flex items-center justify-end gap-1.5 text-end font-medium whitespace-nowrap tabular-nums",
+          fill === null && "col-span-2",
+          tone === "error"
+            ? "text-error-foreground"
+            : tone === "warning"
+              ? "text-warning-foreground"
+              : fill === null
+                ? "text-muted-foreground"
+                : "text-foreground/80",
+        )}
+      >
+        {valuePrefix}
+        {value}
+      </span>
+    </>
+  );
+
+  if (!interactive) {
+    return <div {...rowProps}>{content}</div>;
+  }
+
   return (
     <Tooltip>
       <TooltipTrigger
@@ -661,52 +885,7 @@ export function UsageRow({
           )
         }
       >
-        <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">
-          {label}
-        </span>
-        {fill !== null ? (
-          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
-            {fill > 0 ? (
-              <span
-                className={cn(
-                  "absolute inset-y-0 left-0 rounded-full",
-                  "forced-colors:bg-[Highlight]",
-                  tone === "error"
-                    ? "bg-error"
-                    : tone === "warning"
-                      ? "bg-warning"
-                      : muted
-                        ? "bg-muted-foreground"
-                        : "bg-foreground/80",
-                )}
-                style={{ width: `max(${fill}%, 6px)` }}
-              />
-            ) : null}
-            {tick !== null ? (
-              <span
-                aria-hidden
-                className="absolute -top-[3px] h-[9px] w-px -translate-x-1/2 bg-foreground/75"
-                style={{ left: `clamp(0.5px, ${tick}%, calc(100% - 0.5px))` }}
-              />
-            ) : null}
-          </span>
-        ) : null}
-        <span
-          className={cn(
-            // Text-only rows span the bar column so they never widen the shared value column.
-            "text-end font-medium whitespace-nowrap tabular-nums",
-            fill === null && "col-span-2",
-            tone === "error"
-              ? "text-error-foreground"
-              : tone === "warning"
-                ? "text-warning-foreground"
-                : fill === null
-                  ? "text-muted-foreground"
-                  : "text-foreground/80",
-          )}
-        >
-          {value}
-        </span>
+        {content}
       </TooltipTrigger>
       {/* Rows sit 8px inside the card; clear its edge instead of overlapping it. */}
       <TooltipPopup side="left" sideOffset={16} describesTrigger={description.length === 0}>

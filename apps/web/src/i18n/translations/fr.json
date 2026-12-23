@@ -1195,6 +1195,7 @@
       "app"
     ]
   ],
+  "0671c9e22f2b2017": "Vitesse",
   "0676e55538c9c08e": [
     "C’était : ",
     {
@@ -39663,6 +39664,7 @@
   "ee9249732796c1e0": "Utiliser dans une autre app (MCP)",
   "ee9a4237b04b3cf5": "Pas de QR code pour ce point de terminaison. Un autre appareil qui scannerait un lien de loopback s’appellerait lui-même ; copiez plutôt l’URL pour l’utiliser sur cette machine.",
   "ee9ff58cbf4e181d": "Les paramètres Claude de ce projet désactivent le mode Auto.",
+  "eea0b47274ffb01d": "Cache",
   "eea200a1bede92b3": [
     [
       "count"

@@ -1193,6 +1193,7 @@
     ],
     " öffnen"
   ],
+  "0671c9e22f2b2017": "Tempo",
   "0676e55538c9c08e": [
     "Das war: ",
     {
@@ -39841,6 +39842,7 @@
   "ee9249732796c1e0": "In einer anderen App verwenden (MCP)",
   "ee9a4237b04b3cf5": "Kein QR-Code für diesen Endpunkt. Ein anderes Gerät, das einen Loopback-Link scannt, würde sich selbst anwählen; kopiere stattdessen die URL zur Verwendung auf diesem Rechner.",
   "ee9ff58cbf4e181d": "Die Claude-Einstellungen dieses Projekts schalten den Auto-Modus ab.",
+  "eea0b47274ffb01d": "Cache",
   "eea200a1bede92b3": [
     [
       "count"

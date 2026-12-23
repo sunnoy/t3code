@@ -1394,6 +1394,7 @@
       "app"
     ]
   ],
+  "0671c9e22f2b2017": "Prędkość",
   "0676e55538c9c08e": [
     "To było: ",
     {
@@ -47302,6 +47303,7 @@
   "ee9249732796c1e0": "Użyj w innej aplikacji (MCP)",
   "ee9a4237b04b3cf5": "Brak kodu QR dla tego punktu końcowego. Inne urządzenie skanujące link pętli zwrotnej wybrałoby samo siebie; zamiast tego skopiuj adres URL do użycia na tym komputerze.",
   "ee9ff58cbf4e181d": "Ustawienia Claude tego projektu wyłączają tryb automatyczny.",
+  "eea0b47274ffb01d": "Cache",
   "eea200a1bede92b3": [
     [
       "count"

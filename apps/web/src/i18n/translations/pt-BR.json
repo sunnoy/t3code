@@ -1199,6 +1199,7 @@
       "app"
     ]
   ],
+  "0671c9e22f2b2017": "Velocidade",
   "0676e55538c9c08e": [
     "Foi em ",
     {
@@ -39824,6 +39825,7 @@
   "ee9249732796c1e0": "Usar em outro app (MCP)",
   "ee9a4237b04b3cf5": "Sem QR code para este endpoint. Outro dispositivo que escaneasse um link de loopback chamaria a si mesmo; copie a URL para usar nesta máquina.",
   "ee9ff58cbf4e181d": "As configurações do Claude deste projeto desativam o modo automático.",
+  "eea0b47274ffb01d": "Cache",
   "eea200a1bede92b3": [
     [
       "count"
