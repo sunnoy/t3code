@@ -1,7 +1,7 @@
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { CSSProperties } from "react";
 
-/** The instance color shared by a sidebar row's tab mark and the active tab's underline. */
+/** The instance color used by the active session tab's underline. */
 export function sessionTabAccent(value: string | undefined): {
   readonly className: string;
   readonly style?: CSSProperties;
