@@ -4819,6 +4819,13 @@ export default function ChatView(props: ChatViewProps) {
                     model: activeUsageModel,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                     contextWindow: activeContextWindow,
+                    tokenMetricsSource: serverProjection
+                      ? {
+                          providerTurns: keptProviderTurns(serverProjection),
+                          turnItems: serverProjection.turnItems,
+                          activeProviderThreadId: activeProviderThread?.id ?? null,
+                        }
+                      : null,
                   }}
                   taskList={detailsTaskList}
                 />
