@@ -1326,6 +1326,12 @@ const threadSendCommand = Command.make("send", {
     ),
     Flag.withDefault(false),
   ),
+  noAnswer: Flag.Boolean("no-answer").pipe(
+    Flag.withDescription(
+      "Fail and send nothing when the thread is waiting on a question, instead of answering it. For automated notices.",
+    ),
+    Flag.withDefault(false),
+  ),
   outputSchema: outputSchemaFlag,
   wait: waitFlag,
   json: jsonFlag,
@@ -1343,7 +1349,10 @@ const threadSendCommand = Command.make("send", {
         Effect.fn("cli.thread.send")(function* (tools) {
           // Work already running when this is sent is not this message's to wait for.
           const followWakes = flags.wait ? yield* threadIsIdle(tools, threadId) : false;
-          const requestId = yield* answerPendingQuestion(tools, threadId, message, flags.fresh);
+          // The server refuses a queued message to a waiting thread, so skipping this never answers.
+          const requestId = flags.noAnswer
+            ? null
+            : yield* answerPendingQuestion(tools, threadId, message, flags.fresh);
           if (requestId !== null) {
             if (flags.wait) {
               const { thread } = yield* tools.call(
