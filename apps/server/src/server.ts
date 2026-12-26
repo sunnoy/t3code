@@ -85,6 +85,7 @@ import * as PullRequestFilesViewed from "./persistence/PullRequestFilesViewed.ts
 import * as PullRequestReviewGuides from "./persistence/PullRequestReviewGuides.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
+import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import * as ModelManifest from "./provider/ModelManifest.ts";
 import * as ResetCreditCoordinator from "./provider/resetCreditCoordinator.ts";
@@ -227,7 +228,6 @@ import * as CloudLink from "./cloud/CloudLink.ts";
 import * as HostEnrollment from "./cloud/HostEnrollment.ts";
 import * as ConnectReachability from "./cloud/ConnectReachability.ts";
 import { pendingServiceUpdateExists } from "./cloud/updateHandoff.ts";
-import * as RelayTracing from "./cloud/relayTracing.ts";
 import * as CloudManagedEndpointRuntime from "./cloud/ManagedEndpointRuntime.ts";
 import * as RelayClientLedger from "./cloud/RelayClientLedger.ts";
 import {
@@ -961,6 +961,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(TraceDiagnostics.layer),
   Layer.provideMerge(TriageService.layer.pipe(Layer.provide(GitVcsDriver.layer))),
   Layer.provideMerge(AnalyticsService.layer),
+  Layer.provideMerge(EventLoopMonitor.layer),
   Layer.provideMerge(layerExternalLauncher),
   Layer.provideMerge(RemoteOpenTargets.layer.pipe(Layer.provide(ProcessRunner.layer))),
   Layer.provideMerge(
@@ -1488,12 +1489,7 @@ export const layerApplication = Layer.unwrap(
       Layer.provideMerge(McpServerIcons.layer),
       Layer.provideMerge(McpSessionRegistry.layer.pipe(Layer.provide(layerServerEnvironment))),
       Layer.provide(layerActivation),
-      Layer.provideMerge(
-        RelayTracing.layerServerRelayBroker.pipe(
-          Layer.provide(ManagedPolicy.layer),
-          Layer.provide(layerServerSettings),
-        ),
-      ),
+
       Layer.provideMerge(
         Layer.merge(layerHttpServer, ServiceLauncherClient.layerReportTrialMigrations),
       ),

@@ -55,7 +55,6 @@ import { backgroundWorkNotification } from "@t3tools/provider-core/server/notifi
 import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import type { CursorEnabledPlugin } from "./enabledPlugins.ts";
 import { CursorTransportFailure } from "./transportFailure.ts";
 import {
   cursorContextWindowTokens,
@@ -1104,7 +1103,6 @@ interface CursorLiveAgent {
 export interface CursorAdapterOptions {
   readonly instanceId: ProviderInstanceId;
   readonly environment: NodeJS.ProcessEnv;
-  readonly readEnabledPlugins?: Effect.Effect<ReadonlyArray<CursorEnabledPlugin>>;
   readonly getModels?: () => ReadonlyArray<ServerProviderModel>;
   readonly getSdkModels?: () => ReadonlyArray<SDKModel>;
 }
@@ -3055,11 +3053,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           capacity: 1,
           timeToLive: "10 seconds",
           lookup: (cwd: string | undefined) =>
-            discoverCursorSkills(
-              cwd,
-              adapterOptions.environment,
-              adapterOptions.readEnabledPlugins,
-            ).pipe(
+            discoverCursorSkills(cwd, adapterOptions.environment).pipe(
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.provideService(Path.Path, path),
               Effect.map(

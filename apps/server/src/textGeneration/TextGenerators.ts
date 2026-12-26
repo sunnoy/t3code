@@ -1,3 +1,4 @@
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {

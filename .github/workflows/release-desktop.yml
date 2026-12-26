@@ -417,7 +417,6 @@ jobs:
           unzip -qoDD "$RUNNER_TEMP/js-bundle.zip" -d apps
           find apps/server/dist apps/desktop/dist-electron -type f -exec chmod a-x {} +
 
-      # After the bundle, which waits for this artifact. Loading it earlier could miss it.
       - name: Restore web asset manifest
         shell: bash
         run: |

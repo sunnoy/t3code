@@ -11,6 +11,17 @@ import {
 } from "./wrappedEveryone.ts";
 import type { WrappedMachines } from "./wrappedMachines.ts";
 
+function groupBy<A, K>(items: Iterable<A>, keyOf: (item: A) => K): Map<K, A[]> {
+  const groups = new Map<K, A[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [item]);
+    else group.push(item);
+  }
+  return groups;
+}
+
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -351,13 +362,13 @@ function splitPeriods(prompts: ReadonlyArray<Prompt>, unit: WrappedUnit): Readon
   const first = prompts[0];
   const last = prompts.at(-1);
   if (!first || !last) return [];
-  const byStart = Map.groupBy(prompts, (prompt) => periodStart(prompt.day, unit));
+  const byStart = groupBy(prompts, (prompt) => periodStart(prompt.day, unit));
   const periods = periodStarts(first.day, last.day, unit).map((start): Period => {
     const list = byStart.get(start) ?? [];
     return {
       start,
       prompts: list,
-      days: Map.groupBy(list, (prompt) => prompt.day),
+      days: groupBy(list, (prompt) => prompt.day),
       enough: list.length >= PERIOD_LIMITS[unit].prompts,
     };
   });
@@ -569,7 +580,7 @@ function familyShares(
     shares: enough
       ? Object.fromEntries(
           Array.from(
-            Map.groupBy(prompts, (prompt) => prompt.family),
+            groupBy(prompts, (prompt) => prompt.family),
             ([family, list]) => [family, list.length / prompts.length],
           ),
         )
@@ -581,15 +592,15 @@ type ModelPrompt = Prompt & { readonly model: WrappedModel };
 
 function mainModel(prompts: ReadonlyArray<ModelPrompt>): WrappedReport["mainModel"] {
   const days = Array.from(
-    Map.groupBy(prompts, (prompt) => prompt.day),
+    groupBy(prompts, (prompt) => prompt.day),
     ([day, list]) => {
-      const [top] = Array.from(Map.groupBy(list, (prompt) => prompt.model.name).values()).sort(
+      const [top] = Array.from(groupBy(list, (prompt) => prompt.model.name).values()).sort(
         (a, b) => b.length - a.length,
       );
       return { day, model: top![0]!.model };
     },
   );
-  const ranking = Array.from(Map.groupBy(days, (entry) => entry.model.name).values(), (list) => ({
+  const ranking = Array.from(groupBy(days, (entry) => entry.model.name).values(), (list) => ({
     model: list[0]!.model,
     days: list.length,
   })).sort((a, b) => b.days - a.days);
@@ -607,7 +618,7 @@ function handoffs(
   );
   if (between.length < 50) return undefined;
   return Array.from(
-    Map.groupBy(between, ({ from, to }) => `${from.name}\n${to.name}`).values(),
+    groupBy(between, ({ from, to }) => `${from.name}\n${to.name}`).values(),
     (list) => ({
       from: list[0]!.from,
       to: list[0]!.to,
@@ -761,7 +772,7 @@ function spendReport(
   // Only compare prompt leader vs spend leader inside the priced window.
   const windowPrompts = prompts.filter((prompt) => prompt.sentAt >= sinceAt);
   const [topPromptFamily] = Array.from(
-    Map.groupBy(windowPrompts, (prompt) => prompt.family),
+    groupBy(windowPrompts, (prompt) => prompt.family),
     ([family, list]) => ({ family, count: list.length }),
   ).sort((a, b) => b.count - a.count);
   const [topSpendFamily] = Array.from(byFamily, ([family, usd]) => ({ family, usd })).sort(
@@ -891,7 +902,7 @@ export function buildWrappedReport(
     prompts: prompts.length,
     settledThreads: settledThreads.length,
     daily: Array.from(
-      Map.groupBy(prompts, (prompt) => prompt.day),
+      groupBy(prompts, (prompt) => prompt.day),
       ([day, list]) => ({ day, prompts: list.length }),
     ),
     peakAgents,
@@ -928,7 +939,7 @@ export function buildWrappedReport(
     history.tasks.filter((task) => task.endedAt >= comparedFrom).length,
   );
   const [busiest, second] = Array.from(
-    Map.groupBy(
+    groupBy(
       prompts.filter((prompt) => prompt.sentAt >= comparedFrom),
       (prompt) => prompt.day,
     ),
@@ -968,7 +979,7 @@ export function buildWrappedReport(
     );
   }
 
-  const [longest] = Array.from(Map.groupBy(prompts, (prompt) => prompt.threadId)).sort(
+  const [longest] = Array.from(groupBy(prompts, (prompt) => prompt.threadId)).sort(
     (a, b) => b[1].length - a[1].length,
   );
   rankings.sort((a, b) => a.topPercent - b.topPercent);
@@ -984,7 +995,7 @@ export function buildWrappedReport(
             threadId: longest[0],
             prompts: longest[1].length,
             days: Array.from(
-              Map.groupBy(longest[1], (prompt) => prompt.day),
+              groupBy(longest[1], (prompt) => prompt.day),
               ([day, sent]) => ({ day, prompts: sent.length }),
             ),
           }

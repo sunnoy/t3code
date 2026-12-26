@@ -11,7 +11,7 @@ import {
   T3_USER_HTTP_MCP_SERVERS_ENV,
 } from "./mcpExtensionSource.ts";
 import { writeToolsHubConfigSync } from "@t3tools/shared/toolsHub";
-import { McpServerName } from "@t3tools/contracts";
+import { McpServerName } from "@t3tools/contracts/agentTools";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";

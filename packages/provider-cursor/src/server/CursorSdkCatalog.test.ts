@@ -29,7 +29,7 @@ const catalogError = () =>
 describe("CursorSdkCatalog", () => {
   it.effect("gets the user and models through the Cursor SDK", () =>
     Effect.gen(function* () {
-      const keys: Array<string | undefined> = [];
+      const keys: unknown[] = [];
       const { Cursor } = loadCursorSdk();
       const me = vi.spyOn(Cursor, "me").mockImplementation(async (options) => {
         keys.push(options?.apiKey);

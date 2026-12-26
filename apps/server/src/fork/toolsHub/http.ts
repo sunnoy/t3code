@@ -3,12 +3,9 @@
  * Reuses T3's native EnvironmentAuth, ServerSettingsService, AgentMcpServers,
  * McpGateway, and ProviderRegistry without touching official desktop schemas.
  */
-import {
-  AuthSettingsWriteScope,
-  McpServerConfig,
-  McpServerName,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { McpServerConfig, McpServerName } from "@t3tools/contracts/agentTools";
+import { type ServerSettings } from "@t3tools/contracts/settings";
 import {
   normalizeToolsHubConfig,
   readToolsHubConfigSync,
@@ -21,7 +18,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../../config.ts";
@@ -237,7 +236,11 @@ export const layerToolsHubRoutes = Layer.mergeAll(
       yield* syncAllAntigravityInstances();
       const gateway = yield* Effect.serviceOption(McpGateway.McpGateway);
       if (Option.isSome(gateway)) {
-        yield* gateway.value.policyChanged.pipe(Effect.ignore);
+        const settings = yield* ServerSettingsModule.ServerSettingsService;
+        yield* settings.getSettings.pipe(
+          Effect.flatMap(gateway.value.policyChanged),
+          Effect.ignore,
+        );
       }
       const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
       yield* Effect.forkDetach(providerRegistry.refresh().pipe(Effect.ignore));

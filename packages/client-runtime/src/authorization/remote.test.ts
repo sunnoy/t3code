@@ -5,7 +5,7 @@ import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
-import { EnvironmentAuthInvalidError } from "@t3tools/contracts";
+import { EnvironmentAuthInvalidError } from "@t3tools/contracts/environmentHttp";
 import {
   bootstrapRemoteBearerSession,
   exchangeRemoteDpopAccessToken,
@@ -342,7 +342,7 @@ describe("remote environment authorization", () => {
     }),
   );
 
-  it.effect("keeps analytics out of the handshake when consent is missing or withdrawn", () =>
+  it.effect("keeps analytics out of the handshake even with client consent", () =>
     Effect.gen(function* () {
       let enabled = false;
       let reads = 0;
@@ -373,7 +373,7 @@ describe("remote environment authorization", () => {
       expect(reads).toBe(0);
       enabled = true;
       expect(yield* connect).toEqual(expected);
-      expect(reads).toBe(1);
+      expect(reads).toBe(0);
     }),
   );
 });

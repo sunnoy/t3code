@@ -1,9 +1,8 @@
 import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ProviderTurn,
-  ProviderThreadId,
-  ProviderTurnId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderThreadId, ProviderTurnId } from "@t3tools/contracts/baseSchemas";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
 import * as DateTime from "effect/DateTime";

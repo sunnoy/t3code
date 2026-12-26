@@ -1,4 +1,7 @@
-import { ProviderDriverKind, ProviderInstanceEnvironmentVariableName } from "@t3tools/contracts/providerInstance";
+import {
+  ProviderDriverKind,
+  ProviderInstanceEnvironmentVariableName,
+} from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as Cache from "effect/Cache";

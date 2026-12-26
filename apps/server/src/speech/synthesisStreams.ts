@@ -6,7 +6,6 @@ import {
   type SpeechSynthesisTimings,
   type SpeechSynthesisWord,
 } from "@t3tools/contracts/readAloud";
-import type { ServerSettingsError } from "@t3tools/contracts/settings";
 import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

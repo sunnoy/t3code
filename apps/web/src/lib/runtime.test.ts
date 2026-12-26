@@ -88,9 +88,6 @@ describe("web runtime relay telemetry policy", () => {
     vi.stubGlobal("fetch", fetchFn);
     const { runtime: freshRuntime } = await import("./runtime");
     const cloudConfig = await import("../cloud/publicConfig");
-    if ("server" in surface) {
-      cloudConfig.setServerRelayTelemetry(surface.server);
-    }
     expect(cloudConfig.hasCloudPublicConfig()).toBe(false);
     expect(cloudConfig.resolveCloudPublicConfig().clerkPublishableKey).toBeNull();
     const userSpans: Array<string> = [];

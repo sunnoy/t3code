@@ -1,6 +1,9 @@
 import type { Persistence } from "@t3tools/client-runtime/platform";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ShellSnapshot, OrchestrationV2ThreadDetailSnapshot } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadDetailSnapshot,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -33,6 +36,7 @@ interface PersistedThreadMeta {
   readonly key: string;
   readonly generation: number;
   readonly envGeneration: number;
+  readonly eventLogId: OrchestrationV2ThreadDetailSnapshot["eventLogId"];
   readonly snapshotSequence: number;
   readonly historyCursor: string | null | undefined;
   readonly hasMoreHistory: boolean | undefined;
@@ -117,6 +121,7 @@ function sameThreadMeta(
     meta.key === key &&
     meta.generation === generation &&
     meta.envGeneration === envGeneration &&
+    meta.eventLogId === snapshot.eventLogId &&
     meta.snapshotSequence === snapshot.snapshotSequence &&
     meta.historyCursor === snapshot.historyCursor &&
     meta.hasMoreHistory === snapshot.hasMoreHistory &&
@@ -364,6 +369,7 @@ export const makeIdleCacheWriter = Effect.fn("web.connectionStorage.makeIdleCach
                 key,
                 generation: generationAtStart,
                 envGeneration: envGenerationAtStart,
+                eventLogId: entry.snapshot.eventLogId,
                 snapshotSequence: entry.snapshot.snapshotSequence,
                 historyCursor: entry.snapshot.historyCursor,
                 hasMoreHistory: entry.snapshot.hasMoreHistory,

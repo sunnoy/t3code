@@ -8,7 +8,6 @@ import { EnvironmentId, ProviderSessionId, ThreadId } from "@t3tools/contracts/b
 import {
   ProviderDriverKind,
   ProviderInstanceId,
-  type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
   type ResolvedProviderInstanceEnvironment,
 } from "@t3tools/contracts/providerInstance";

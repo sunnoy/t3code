@@ -216,10 +216,10 @@ export const resolveDirectBearerWebSocketConnection = Effect.fn(
   readonly connectionMethod?: ClientConnectionMethod;
 }) {
   const url = rpcSocketUrl(input.wsBaseUrl);
-  return {
+  return Effect.succeed({
     socketUrl: url.toString(),
     socketHeaders: { authorization: `Bearer ${input.bearerToken}` },
-  };
+  });
 });
 
 export const resolveRemoteWebSocketConnectionUrl = Effect.fn(

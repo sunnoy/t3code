@@ -1,4 +1,3 @@
-import { decodeSpeechPcmRequestRaw } from "@t3tools/shared/speech";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
@@ -12,10 +11,9 @@ import {
 } from "@t3tools/contracts/environmentHttp";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import { SpeechSynthesisError, type SpeechSynthesisCatalog } from "@t3tools/contracts/readAloud";
-import { requiredScopesForServerSettingsPatch } from "@t3tools/contracts/settings";
 import type { EnvironmentSpeechModels } from "@t3tools/contracts/speech";
-import { hasM4aHeader } from "@t3tools/shared/m4a";
 import { decodeSpeechUpload } from "@t3tools/shared/speech";
+import { OpenRouterSignInError } from "@t3tools/contracts/speech";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -38,9 +36,7 @@ import * as SpeechModelStore from "./SpeechModelStore.ts";
 import * as SpeechService from "./SpeechService.ts";
 import * as MathSpeech from "./MathSpeech.ts";
 import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
-import { rawAsset } from "../rawAsset.ts";
 
-const parseAudio = Option.liftThrowable(decodeSpeechUpload);
 const isTextGenerationError = Schema.is(TextGenerationError);
 
 // The body is buffered in memory, so it keeps a bound: about 4.6 hours of 16 kHz Float32 PCM,
@@ -83,6 +79,8 @@ const mapSpeechError = <A, R>(effect: Effect.Effect<A, SpeechService.SpeechError
 
 // A linked model's origin is a path on this machine; only filesystem readers may see it.
 // Untraced: it runs inside each handler's own span.
+const parseAudio = Option.liftThrowable(decodeSpeechUpload);
+
 const withoutHostPaths = Effect.fnUntraced(function* <Fields extends EnvironmentSpeechModels>({
   models,
   ...fields

@@ -1,7 +1,5 @@
 import { Component, type ReactNode } from "react";
 
-import { reportClientError } from "~/lib/clientErrorReporting";
-
 interface RenderErrorBoundaryProps {
   readonly children: ReactNode;
   readonly fallback: ReactNode;
@@ -36,9 +34,7 @@ export class RenderErrorBoundary extends Component<
     return { failed: true };
   }
 
-  override componentDidCatch(error: unknown) {
-    reportClientError("react.error_boundary", error);
-  }
+  override componentDidCatch(error: unknown) {}
 
   override render() {
     return this.state.failed ? this.props.fallback : this.props.children;

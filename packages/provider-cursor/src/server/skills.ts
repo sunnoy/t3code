@@ -17,8 +17,6 @@ import {
 import { SCRIPT_PUNCTUATION } from "@t3tools/shared/markdownLinks";
 import { routineSpan } from "@t3tools/shared/routineSpan";
 
-import { CURSOR_PUBLIC_MARKETPLACE, type CursorEnabledPlugin } from "./enabledPlugins.ts";
-
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 const HAS_SKILL_MENTION_PATTERN = new RegExp(SKILL_MENTION_PATTERN.source, "u");
 const SLASH_SKILL_PATTERN = new RegExp(
@@ -148,7 +146,6 @@ const discoverSkillsInRoot = Effect.fn("discoverCursorSkillsInRoot")(function* (
   readonly plugin?: {
     readonly name: string;
     readonly directory: string;
-    readonly explicitOnly: boolean;
     readonly single: boolean;
   };
   readonly budget: CursorSkillScanBudget;
@@ -241,9 +238,7 @@ const discoverSkillsInRoot = Effect.fn("discoverCursorSkillsInRoot")(function* (
             ? { displayName: frontmatter.displayName }
             : {}),
           ...(frontmatter.description ? { description: frontmatter.description } : {}),
-          ...(frontmatter.userInvocationOnly || plugin?.explicitOnly
-            ? { userInvocationOnly: true }
-            : {}),
+          ...(frontmatter.userInvocationOnly ? { userInvocationOnly: true } : {}),
           ...(frontmatter.userInvocable === false ? { userInvocable: false } : {}),
         });
       }
@@ -351,51 +346,19 @@ const pluginSkillPaths = Effect.fn("CursorSkills.pluginSkillPaths")(function* (d
   return ["SKILL.md", "skills"];
 });
 
-type ReadEnabledPlugins = Effect.Effect<ReadonlyArray<CursorEnabledPlugin>>;
-
-const pluginSkillRoots = Effect.fn("CursorSkills.pluginSkillRoots")(function* (
-  home: string,
-  readEnabledPlugins?: ReadEnabledPlugins,
-) {
+const pluginSkillRoots = Effect.fn("CursorSkills.pluginSkillRoots")(function* (home: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const base = path.join(home, ".cursor", "plugins");
   const local = yield* orUndefined(fs.realPath(path.join(base, "local")));
-  const plugins: Array<{ name: string; directory: string; explicitOnly: boolean }> = [];
+  const plugins: Array<{ name: string; directory: string }> = [];
   if (local) {
     const entries = yield* orUndefined(fs.readDirectoryEntries(local));
     for (const { name, type } of entries?.toSorted(compareEntryNames) ?? []) {
       if (name.startsWith(".") || type === "File") continue;
       const directory = yield* orUndefined(fs.realPath(path.join(local, name)));
       if (directory?.startsWith(local + path.sep)) {
-        plugins.push({ name, directory, explicitOnly: false });
-      }
-    }
-  }
-
-  const cache = yield* orUndefined(fs.realPath(path.join(base, "cache")));
-  if (cache && readEnabledPlugins) {
-    const segment = (name: string) => name.replace(/[^a-zA-Z0-9_-]/g, "_");
-    for (const { name, marketplace } of yield* readEnabledPlugins) {
-      const parent = path.join(cache, segment(marketplace), segment(name));
-      const versions = yield* orUndefined(fs.readDirectoryEntries(parent));
-      // Cursor prunes older revisions after installing. Ignore incomplete downloads during updates.
-      let latest: { directory: string; time: number } | undefined;
-      for (const version of versions ?? []) {
-        if (version.type !== "Directory") continue;
-        const directory = path.join(parent, version.name);
-        const marker = yield* orUndefined(fs.stat(path.join(directory, ".cache-complete")));
-        if (marker?.type !== "File") continue;
-        const time = Option.getOrUndefined(marker.mtime)?.getTime() ?? 0;
-        if (!latest || time > latest.time) latest = { directory, time };
-      }
-      if (latest) {
-        // The SDK only loads cursor-public. Other marketplaces need the body on explicit invocation.
-        plugins.push({
-          name,
-          directory: latest.directory,
-          explicitOnly: marketplace !== CURSOR_PUBLIC_MARKETPLACE,
-        });
+        plugins.push({ name, directory });
       }
     }
   }
@@ -424,7 +387,6 @@ const pluginSkillRoots = Effect.fn("CursorSkills.pluginSkillRoots")(function* (
 const inspectCursorSkills = Effect.fn("inspectCursorSkills")(function* (
   cwd?: string,
   environment: NodeJS.ProcessEnv = process.env,
-  readEnabledPlugins?: ReadEnabledPlugins,
 ) {
   const path = yield* Path.Path;
   const userHome =
@@ -443,7 +405,7 @@ const inspectCursorSkills = Effect.fn("inspectCursorSkills")(function* (
     ...rootsBelow(userHome, "user"),
     // Cursor syncs its built-in skills here; same-named user and project skills win.
     { directory: path.join(userHome, ".cursor", "skills-cursor"), scope: "system" as const },
-    ...(yield* pluginSkillRoots(userHome, readEnabledPlugins)),
+    ...(yield* pluginSkillRoots(userHome)),
   ];
 
   const skillsByName = new Map<string, ServerProviderSkill>();
@@ -475,17 +437,15 @@ const inspectCursorSkills = Effect.fn("inspectCursorSkills")(function* (
 export const discoverCursorSkills = Effect.fn("discoverCursorSkills")(function* (
   cwd?: string,
   environment: NodeJS.ProcessEnv = process.env,
-  readEnabledPlugins?: ReadEnabledPlugins,
 ) {
-  return (yield* inspectCursorSkills(cwd, environment, readEnabledPlugins)).skills;
+  return (yield* inspectCursorSkills(cwd, environment)).skills;
 });
 
 export const probeCursorSkills = Effect.fn("probeCursorSkills")(function* (
   cwd?: string,
   environment: NodeJS.ProcessEnv = process.env,
-  readEnabledPlugins?: ReadEnabledPlugins,
 ) {
-  const inspection = yield* inspectCursorSkills(cwd, environment, readEnabledPlugins);
+  const inspection = yield* inspectCursorSkills(cwd, environment);
   if (inspection.failureReason) {
     return yield* new CursorSkillsProbeError({
       reason: inspection.failureReason,

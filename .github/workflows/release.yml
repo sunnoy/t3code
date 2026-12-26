@@ -419,9 +419,6 @@ jobs:
           echo "clerk_cli_oauth_client_id=$CLERK_CLI_OAUTH_CLIENT_ID" >> "$GITHUB_OUTPUT"
           echo "relay_url=https://$relay_domain" >> "$GITHUB_OUTPUT"
 
-  # Reading this config takes an install, so it runs beside the builds instead of
-  # before them. build_bundle waits for the artifact, and the desktop jobs load it
-  # after the bundle.
   build_bundle:
     name: Build JS bundle
     needs: [preflight, relay_public_config]
@@ -447,9 +444,6 @@ jobs:
         with:
           install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
 
-      # Polls instead of using `needs` so the setup above overlaps the read. The
-      # artifact is resolved by ID, because a re-run of every job leaves the
-      # previous attempt's artifact in this run under the same name.
       - name: Align package versions to release version
         run: node scripts/update-release-package-versions.ts "${{ needs.preflight.outputs.version }}"
 

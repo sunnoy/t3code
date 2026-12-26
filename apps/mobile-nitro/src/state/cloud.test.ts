@@ -1,7 +1,7 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- Node exercises the startup guard before it can touch native Clerk, secure storage, or push registration.
 import { RelayConnectionTarget } from "@t3tools/client-runtime/connection";
 import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 

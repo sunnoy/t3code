@@ -7,7 +7,7 @@ import {
   type ThreadChildActivity,
 } from "@t3tools/client-runtime/state/child-activity";
 import { sideThreadOpenIntentOf } from "@t3tools/client-runtime/side-thread";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { n, part, plural, useGT, useMessages } from "gt-react";
 import { BotIcon, MessagesSquareIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";

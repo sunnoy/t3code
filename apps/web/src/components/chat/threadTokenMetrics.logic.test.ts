@@ -4,8 +4,8 @@ import {
   ProviderTurnId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ProviderTurn,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ProviderTurn } from "@t3tools/contracts/orchestrationV2";
 import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";

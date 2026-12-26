@@ -384,6 +384,20 @@ function SidebarThreadTooltip({
           </div>
         </div>
       ) : null}
+      {environmentLabel ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <EnvironmentMachineIcon
+            kind={environmentMachine}
+            className="size-3 shrink-0 stroke-muted-foreground"
+          />
+          <div
+            className="min-w-0 truncate text-foreground/75"
+            dir={textDirection(environmentLabel)}
+          >
+            {environmentLabel}
+          </div>
+        </div>
+      ) : null}
       {previousProviderNames.length > 0 ? (
         <div className="flex min-w-0 items-center gap-2">
           <ArrowRightLeftIcon className="size-3 shrink-0 stroke-muted-foreground" />
@@ -392,6 +406,7 @@ function SidebarThreadTooltip({
               Handed off from <Var>{previousProviderNames.join(", ")}</Var>
             </T>
           </div>
+        </div>
       ) : null}
       {terminalStatus ? (
         <div className="flex min-w-0 items-center gap-2">
@@ -416,7 +431,8 @@ function SidebarThreadTooltip({
           </div>
         </div>
       ) : null}
-      {supportsMultiplePullRequests && thread.pullRequests.some((link) => link.source !== "stack-dismissed") ? (
+      {supportsMultiplePullRequests &&
+      thread.pullRequests.some((link) => link.source !== "stack-dismissed") ? (
         <div className="border-t border-border/60 pt-2">
           <ThreadPullRequestsMiniList
             environmentId={thread.environmentId}

@@ -47,7 +47,7 @@ export function layerFromConfig(config: TracingConfig | null, resource: TracingR
       client: `mobile-${resource.appVariant}`,
       attributes: channel && releaseResourceAttributes(channel),
     },
-    { consent: RelayTracing.makeConsent(connectionTracesEnabled) },
+    { isEnabled: connectionTracesEnabled },
   );
 }
 

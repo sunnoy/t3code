@@ -15,8 +15,6 @@ export const makeTestAnalytics = (
     record,
     recordError: () => Effect.succeed(false),
     flush: Effect.void,
-    recordOwners: () => Effect.void,
-    watchOwners: () => Effect.void,
   });
 
 export const layerTestAnalytics = Layer.succeed(AnalyticsService, makeTestAnalytics());

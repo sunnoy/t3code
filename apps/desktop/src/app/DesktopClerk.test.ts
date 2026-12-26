@@ -173,6 +173,7 @@ describe("DesktopClerk", () => {
         "requestSingleInstanceLock",
         "on:second-instance",
         "on:open-url",
+        "on:open-file",
       ]);
       assert.equal(storageMock.mock.calls.length, 0);
       assert.equal(createClerkBridgeMock.mock.calls.length, 0);

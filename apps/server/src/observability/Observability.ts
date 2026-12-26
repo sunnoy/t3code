@@ -1,6 +1,6 @@
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as ServerLogger from "../serverLogger.ts";
 

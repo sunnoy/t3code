@@ -1,4 +1,7 @@
-import { EMPTY_CHILD_ACTIVITY, type ChildActivityState } from "@t3tools/client-runtime/state/child-activity";
+import {
+  EMPTY_CHILD_ACTIVITY,
+  type ChildActivityState,
+} from "@t3tools/client-runtime/state/child-activity";
 import appCss from "../index.css?inline";
 import {
   createMemoryHistory,

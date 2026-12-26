@@ -94,8 +94,10 @@ const make = Effect.gen(function* () {
   return RelayDeliveryProof.of({ verify });
 });
 
-export const layer = Layer.effect(RelayDeliveryProof, make);
+export const layer = Layer.effect(RelayDeliveryProof, make).pipe(
+  Layer.provide(CloudMintKeys.layer),
+);
 
 export const layerDisabled = Layer.succeed(RelayDeliveryProof, {
-  verify: Effect.fn("webhook.verifyRelayDeliveryDisabled")(() => Effect.succeedNone),
+  verify: Effect.fn("webhook.verifyRelayDeliveryDisabled")(() => Effect.succeed(direct)),
 });

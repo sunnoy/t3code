@@ -919,9 +919,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/general",
     searchTerms: [
       msg("Privacy & telemetry"),
-      msg(
-        "privacy analytics usage data tracking opt out diagnostics crash reports off minimal full",
-      ),
+      msg("privacy analytics usage data tracking opt out diagnostics crash reports off"),
     ],
   },
   {

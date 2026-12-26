@@ -1,10 +1,8 @@
+import { MessageId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import {
-  MessageId,
-  ThreadId,
-  TurnItemId,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

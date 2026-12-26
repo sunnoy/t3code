@@ -4890,7 +4890,6 @@ export default function ChatView(props: ChatViewProps) {
                     tokenMetricsSource: serverProjection
                       ? {
                           providerTurns: keptProviderTurns(serverProjection),
-                          turnItems: serverProjection.turnItems,
                           activeProviderThreadId: activeProviderThread?.id ?? null,
                         }
                       : null,

@@ -48,7 +48,6 @@ import * as HeldHooks from "./hooks/HeldHooks.ts";
 import * as HookForwarder from "./hooks/HookForwarder.ts";
 import * as RelayHttpApi from "./http/Api.ts";
 import * as DocsPage from "./http/docsPage.ts";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { layerDiscardMobileTelemetry } from "./mobileTelemetry.ts";
 import * as T3ChatAccounts from "./t3chat/T3ChatAccounts.ts";
 import * as WebCrypto from "./WebCrypto.ts";

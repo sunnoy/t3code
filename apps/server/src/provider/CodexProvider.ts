@@ -1036,17 +1036,17 @@ export const makeCodexSkillsProbe = Effect.fn("makeCodexSkillsProbe")(function* 
     const hub = toolsHub
       ? resolveInstanceToolsHubSync(toolsHub.stateDir, toolsHub.instanceId)
       : undefined;
-    const skillsResponse = yield* helper.withClient(rest, (client) =>
+    const skillsResponse = yield* helper.withClient(rest, ({ client, listSkills }) =>
       Effect.gen(function* () {
         if (hub?.active) {
-          yield* client
+          yield* client.raw
             .request("skills/extraRoots/set", { extraRoots: [...hub.sourcePaths] })
             .pipe(Effect.ignore);
         }
-        return yield* client.request("skills/list", { cwds: [cwd], forceReload: true });
+        return yield* listSkills(cwd, true);
       }),
     );
-    const parsed = parseCodexSkillsListResponse(skillsResponse, cwd);
+    const parsed = skillsResponse;
     if (!hub?.active || hub.disabledSkills.length === 0) return parsed;
     const disabledPaths = new Set(hub.disabledSkills.map((skill) => skill.skillMdPath));
     return parsed.filter((skill) => !disabledPaths.has(skill.path));

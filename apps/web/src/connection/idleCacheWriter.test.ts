@@ -1,10 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  ThreadId,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadDetailSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -114,6 +113,18 @@ describe("makeIdleCacheWriter", () => {
         expect(Option.isNone(writer.getPendingThread(key))).toBe(true);
         yield* writer.waitForDrain;
         expect(written).toHaveLength(1);
+
+        const newLog = { ...snap2, eventLogId: "replacement-log" };
+        writer.enqueueThread({
+          key,
+          environmentId: envId,
+          threadId,
+          snapshot: newLog,
+          isLatest: () => true,
+        });
+        expect(writer.getPendingThread(key)).toEqual(Option.some(newLog));
+        yield* writer.waitForDrain;
+        expect(written.map((entry) => entry.snapshot)).toEqual([snap2, newLog]);
       }),
   );
 

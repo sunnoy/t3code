@@ -1,6 +1,6 @@
 import type { WorkGroupViewState } from "./timelineRowContext";
 import type { RunFolds } from "@t3tools/client-runtime/work-log/run-folds";
-import type { MessageId, RunAttemptId } from "@t3tools/contracts/baseSchemas";
+import type { MessageId, RunAttemptId, RunId } from "@t3tools/contracts/baseSchemas";
 
 export interface TimelineRunObservation {
   readonly threadKey: string | null;

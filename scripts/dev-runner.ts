@@ -337,6 +337,8 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
     // Vite's bind on the announced URL.
     T3CODE_DEV_WEB_HOST: DEV_WEB_LOOPBACK_HOST,
     VITE_DEV_SERVER_URL: devUrl?.toString() ?? `http://${DEV_WEB_LOOPBACK_HOST}:${webPort}`,
+    T3CODE_TELEMETRY_TIER: "off",
+    T3CODE_TELEMETRY_ENABLED: "false",
   };
 
   const path = yield* Path.Path;
@@ -353,12 +355,6 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   // Dev-runner servers are never launcher-managed (serviceLauncherClient.ts resolveStartup).
   delete output.T3_SERVICE_LAUNCHER_CONTEXT;
   delete output.T3_BOOT_SERVICE_UNIT;
-
-  // Each worktree has its own state, so a dev server would count as a new
-  // install of the developer's real accounts. Set it or T3CODE_TELEMETRY_TIER to opt in.
-  if (!baseEnv.T3CODE_TELEMETRY_TIER?.trim()) {
-    output.T3CODE_TELEMETRY_ENABLED = baseEnv.T3CODE_TELEMETRY_ENABLED ?? "false";
-  }
 
   if (!isDesktopMode) {
     output.T3CODE_PORT = String(serverPort);

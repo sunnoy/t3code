@@ -62,6 +62,16 @@ it.layer(layerTest)("CursorDriver", (it) => {
     "persists browser credentials, uses them for chat, and closes the SDK session on logout",
     () =>
       Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped();
+        const plugin = path.join(home, ".cursor", "plugins", "cache", "cursor-public", "demo", "1");
+        yield* fs.makeDirectory(path.join(plugin, "skills", "demo"), { recursive: true });
+        yield* fs.writeFileString(path.join(plugin, ".cache-complete"), "");
+        yield* fs.writeFileString(
+          path.join(plugin, "skills", "demo", "SKILL.md"),
+          "---\nname: demo\ndescription: Cached marketplace skill\n---\n",
+        );
         const login = vi.spyOn(Cursor.auth, "login").mockImplementation(async (options) => {
           options?.onLoginUrl?.("https://cursor.com/loginDeepControl?challenge=test-only");
           await options?.store?.save({
@@ -140,7 +150,7 @@ it.layer(layerTest)("CursorDriver", (it) => {
           },
           setup: { canAuthenticate: true, canInstall: false },
         });
-        expect(yield* skills).toEqual(["demo"]);
+        expect(yield* skills).toEqual([]);
         const threadId = ThreadId.make("cursor-browser-thread");
         const modelSelection = { instanceId: input.instanceId, model: "auto" };
         const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({

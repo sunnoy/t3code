@@ -1,3 +1,4 @@
+import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import {
   AcpRegistryOperationError,
   type AcpRegistryDisableProviderInput,
@@ -25,11 +26,7 @@ import {
 import {
   CommandId,
   AuthSessionId,
-  ClientConnectionMethod,
-  ClientDeviceType,
-  ClientOs,
   ClientSurface,
-  ClientWebDeployment,
   RpcClientId,
   ThreadId,
   type MessageId,
@@ -64,7 +61,6 @@ import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import {
-  type OrchestrationV2Command,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2GetArchivedShellSnapshotInput,
@@ -117,7 +113,6 @@ import {
   usageLimitSourceCheckStamps,
 } from "@t3tools/contracts/server";
 import {
-  CLIENT_LABS_SETTING_KEYS,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   diffServerSettingsWire,
   encodeSparseServerSettings,
@@ -2672,7 +2667,10 @@ export const layerServerConfigWsRpc = (options: {
                   version: 1 as const,
                   type: "settingsUpdated" as const,
                   payload: {
-                    settings: ServerSettings.redactServerSettingsForClient(settings, settingsClient),
+                    settings: ServerSettings.redactServerSettingsForClient(
+                      settings,
+                      settingsClient,
+                    ),
                   },
                 })),
               );

@@ -2,13 +2,15 @@
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { resolveConfig } from "vite-plus";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { loadRepoEnv } from "./public-config.ts";
 
 const temporaryDirectories: string[] = [];
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const directory of temporaryDirectories.splice(0)) {
     NodeFS.rmSync(directory, { recursive: true, force: true });
   }
@@ -43,6 +45,30 @@ describe("loadRepoEnv", () => {
       }),
     ).toEqual({ FORK_CONFIG: "ci" });
   });
+});
+
+it("keeps telemetry variables out of Vite's production environment map", async () => {
+  const webRoot = NodePath.resolve(import.meta.dirname, "../../apps/web");
+  const envDir = makeTemporaryDirectory();
+  NodeFS.writeFileSync(
+    NodePath.join(envDir, ".env.production"),
+    "VITE_RELAY_OTLP_TRACES_URL=https://file-collector.example.test\n",
+  );
+  vi.stubEnv("VITE_RELAY_OTLP_TRACES_TOKEN", "synthetic-trace-token");
+  const config = await resolveConfig(
+    {
+      root: webRoot,
+      configFile: NodePath.join(webRoot, "vite.config.ts"),
+      envDir,
+      logLevel: "silent",
+    },
+    "build",
+    "production",
+    "production",
+  );
+  expect(config.env).not.toHaveProperty("VITE_RELAY_OTLP_TRACES_URL");
+  expect(config.env).not.toHaveProperty("VITE_RELAY_OTLP_TRACES_TOKEN");
+  expect(config.define).toHaveProperty(["import.meta.env.VITE_DEV_SERVER_URL"]);
 });
 
 function makeTemporaryDirectory() {

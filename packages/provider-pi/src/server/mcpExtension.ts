@@ -257,8 +257,10 @@ function createMcpClient(endpoint: string, token: string, extraHeaders?: Record<
   const headers = (): Record<string, string> => {
     const next: Record<string, string> = {
       accept: "application/json, text/event-stream",
-      ...(token.length > 0 ? { authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}` } : {}),
-      ...(extraHeaders ?? {}),
+      ...(token.length > 0
+        ? { authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}` }
+        : {}),
+      ...extraHeaders,
       "content-type": "application/json",
       // Effect's HTTP MCP rejects post-initialize requests without this
       // (400). The worktree client in McpHttpServer tests sends the same
@@ -790,8 +792,14 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
                   signal,
                 );
                 const content = mcpModelContent(result);
-                if (isMcpToolError(result) && !content.some((part) => part.type === "text" && part.text.length > 0)) {
-                  content.push({ type: "text", text: `MCP tool ${server.name}/${tool.name} returned an error` });
+                if (
+                  isMcpToolError(result) &&
+                  !content.some((part) => part.type === "text" && part.text.length > 0)
+                ) {
+                  content.push({
+                    type: "text",
+                    text: `MCP tool ${server.name}/${tool.name} returned an error`,
+                  });
                 }
                 return {
                   content,

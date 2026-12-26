@@ -1,16 +1,20 @@
+import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
+import { useThreadStructureValue } from "~/state/entities";
 import { useAtomValue } from "@effect/atom-react";
 import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import {
-  AuthProvidersManageScope,
   type EnvironmentId,
-  type ProviderInstanceId,
   type ProviderTurnId,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
   type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import { type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import {
+  type ServerProviderUsageWindow,
   type UsageLimitSourceSnapshots,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
 import {
   type LimitPace,
   type LimitPoolMember,
@@ -87,7 +91,7 @@ export interface ThreadDetailsUsageInput {
   readonly model: string | null;
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
-  readonly tokenMetricsSource?: ThreadTokenMetricsSource | null | undefined;
+  readonly tokenMetricsSource?: Omit<ThreadTokenMetricsSource, "turnItems"> | null | undefined;
 }
 
 export type UsageTone = "error" | "warning" | "success" | "info" | null;
@@ -425,18 +429,28 @@ function LiveEstimateSpeedRow({
   );
 }
 
+const NO_TOKEN_METRIC_ITEMS: ThreadStructure["turnItems"] = [];
+const selectTokenMetricItems = (thread: ThreadStructure | null) =>
+  thread?.turnItems ?? NO_TOKEN_METRIC_ITEMS;
+
 /** The thread's context window, cache hit rate, and token speed. */
 export function ThreadDetailsContext({
   usage,
   environmentId,
   threadId,
-  tokenMetricsSource = null,
+  tokenMetricsSource: source = null,
 }: {
   readonly usage: ContextWindowSnapshot | null;
   readonly environmentId?: EnvironmentId | undefined;
   readonly threadId?: ThreadId | undefined;
-  readonly tokenMetricsSource?: ThreadTokenMetricsSource | null | undefined;
+  readonly tokenMetricsSource?: Omit<ThreadTokenMetricsSource, "turnItems"> | null | undefined;
 }) {
+  const threadRef =
+    source !== null && environmentId !== undefined && threadId !== undefined
+      ? scopeThreadRef(environmentId, threadId)
+      : null;
+  const turnItems = useThreadStructureValue(threadRef, selectTokenMetricItems);
+  const tokenMetricsSource = source === null ? null : { ...source, turnItems };
   const hasRunningTurn = findRunningProviderTurn(tokenMetricsSource) !== null;
   const tickMs = useSyncExternalStore(
     hasRunningTurn ? secondTick.subscribe : neverSubscribe,

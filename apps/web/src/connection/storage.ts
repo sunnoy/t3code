@@ -1026,36 +1026,40 @@ export const layer = Layer.effectContext(
     });
     const serverConfigReuse = makeServerConfigReuse();
     const cacheStore = Persistence.EnvironmentCacheStore.of({
-      loadShell: Effect.fn("Persistence.EnvironmentCacheStore.loadShell")(function (environmentId) {
-        const pending = idleCacheWriter.getPendingShell(environmentId);
-        if (Option.isSome(pending)) {
-          return Effect.promise(() => projectFaviconCache.hydrate()).pipe(Effect.as(pending));
-        }
-        return readDatabaseValue(database, SHELL_STORE_NAME, environmentId).pipe(
-          Effect.tap(() => Effect.promise(() => projectFaviconCache.hydrate())),
-          Effect.flatMap((raw) => {
-            if (typeof raw !== "string") {
-              return Effect.succeedNone;
-            }
-            return decodeOrDiscardOrchestrationCache(
-              decodeStoredShellSnapshot(raw).pipe(
-                Effect.mapError((cause) => persistenceError("load-shell", cause)),
-                Effect.map((stored) =>
-                  stored.environmentId === environmentId
-                    ? Option.some(
-                        stored.origin === undefined
-                          ? stored.snapshot
-                          : { ...stored.snapshot, origin: stored.origin },
-                      )
-                    : Option.none(),
-                ),
-              ),
-              removeDatabaseValue(database, SHELL_STORE_NAME, environmentId),
+      loadShell: Effect.fn("Persistence.EnvironmentCacheStore.loadShell")(
+        function* (environmentId) {
+          const pending = idleCacheWriter.getPendingShell(environmentId);
+          if (Option.isSome(pending)) {
+            return yield* Effect.promise(() => projectFaviconCache.hydrate()).pipe(
+              Effect.as(pending),
             );
-          }),
-          Effect.mapError((cause) => persistenceError("load-shell", cause)),
-        );
-      }),
+          }
+          return yield* readDatabaseValue(database, SHELL_STORE_NAME, environmentId).pipe(
+            Effect.tap(() => Effect.promise(() => projectFaviconCache.hydrate())),
+            Effect.flatMap((raw) => {
+              if (typeof raw !== "string") {
+                return Effect.succeedNone;
+              }
+              return decodeOrDiscardOrchestrationCache(
+                decodeStoredShellSnapshot(raw).pipe(
+                  Effect.mapError((cause) => persistenceError("load-shell", cause)),
+                  Effect.map((stored) =>
+                    stored.environmentId === environmentId
+                      ? Option.some(
+                          stored.origin === undefined
+                            ? stored.snapshot
+                            : { ...stored.snapshot, origin: stored.origin },
+                        )
+                      : Option.none(),
+                  ),
+                ),
+                removeDatabaseValue(database, SHELL_STORE_NAME, environmentId),
+              );
+            }),
+            Effect.mapError((cause) => persistenceError("load-shell", cause)),
+          );
+        },
+      ),
       saveShell: Effect.fn("storage.saveShell")(function (environmentId, snapshot, origin) {
         return Effect.sync(() => {
           idleCacheWriter.enqueueShell(environmentId, snapshot, origin);
@@ -1140,7 +1144,13 @@ export const layer = Layer.effectContext(
         return Effect.sync(() => {
           const threadId = snapshot.projection.thread.id;
           const key = threadCacheKey(environmentId, threadId);
-          idleCacheWriter.enqueueThread({ key, environmentId, threadId, snapshot, isLatest: () => true });
+          idleCacheWriter.enqueueThread({
+            key,
+            environmentId,
+            threadId,
+            snapshot,
+            isLatest: () => true,
+          });
         });
       }),
       saveThreadIfNewer: Effect.fn("storage.saveThreadIfNewer")(
@@ -1161,16 +1171,21 @@ export const layer = Layer.effectContext(
               key,
               encoded.value,
               (stored) => {
-                if (!wanted() ||
-                    !storedThreadIsOlderThan(isPackedThread(stored) ? stored.head : stored, snapshot)) {
+                if (
+                  !wanted() ||
+                  !storedThreadIsOlderThan(isPackedThread(stored) ? stored.head : stored, snapshot)
+                ) {
                   return false;
                 }
                 const pending = idleCacheWriter.getPendingThread(key);
                 if (Option.isSome(pending)) {
                   const current = pending.value;
-                  const sameLog = current.eventLogId === undefined ||
-                    snapshot.eventLogId === undefined || current.eventLogId === snapshot.eventLogId;
-                  if (sameLog && current.snapshotSequence >= snapshot.snapshotSequence) return false;
+                  const sameLog =
+                    current.eventLogId === undefined ||
+                    snapshot.eventLogId === undefined ||
+                    current.eventLogId === snapshot.eventLogId;
+                  if (sameLog && current.snapshotSequence >= snapshot.snapshotSequence)
+                    return false;
                   idleCacheWriter.cancelThread(key);
                 }
                 return true;
