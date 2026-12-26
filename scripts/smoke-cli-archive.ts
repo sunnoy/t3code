@@ -7,6 +7,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -66,6 +67,7 @@ const runExecutable = Effect.fn("runExecutable")(function* (
 const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
   readonly archive: string;
   readonly expectVersion: string;
+  readonly expectLicense: Option.Option<string>;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -117,6 +119,16 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
     }
   }
   const contentDir = path.join(scratch, root);
+  if (Option.isSome(input.expectLicense)) {
+    const expected = yield* fs.readFile(input.expectLicense.value);
+    const actual = yield* fs.readFile(path.join(contentDir, "LICENSE"));
+    if (Buffer.compare(actual, expected) !== 0) {
+      return yield* new CliArchiveSmokeError({
+        step: "checking the archive license",
+        detail: `${root}/LICENSE differs from ${input.expectLicense.value}`,
+      });
+    }
+  }
   const executable = path.join(contentDir, platform === "win32" ? "t3.exe" : "t3");
   const bundledLibatomic = path.join(contentDir, "lib/libatomic.so.1");
   for (const required of [
@@ -232,6 +244,7 @@ const command = Command.make(
   {
     archive: Flag.String("archive"),
     expectVersion: Flag.String("expect-version"),
+    expectLicense: Flag.File("expect-license", { mustExist: true }).pipe(Flag.optional),
   },
   (input) => smokeCliArchive(input).pipe(Effect.scoped),
 ).pipe(Command.withDescription("Extract a CLI archive and run its executable."));
