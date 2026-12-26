@@ -10,7 +10,23 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { awaitCliNotarization, signMacArchiveContents } from "./build-cli-archive.ts";
+import {
+  awaitCliNotarization,
+  cliArchiveContentStem,
+  cliArchiveFileName,
+  signMacArchiveContents,
+} from "./build-cli-archive.ts";
+
+it("names the local fork runtime directory for the candidate and keeps the public WSL layout", () => {
+  const localVersion = "0.1.18+fork.f7dd58fe90";
+  assert.equal(cliArchiveContentStem(localVersion, "linux", "x64"), `t3-${localVersion}-linux-x64`);
+  assert.equal(
+    cliArchiveFileName(localVersion, "linux", "x64"),
+    `t3-${localVersion}-linux-x64.tar.gz`,
+  );
+  assert.equal(cliArchiveContentStem("0.1.18", "linux", "x64"), "t3-linux-x64");
+  assert.equal(cliArchiveContentStem("0.1.18", "linux", "arm64"), "t3-linux-arm64");
+});
 
 const signedEnv = {
   T3CODE_CLI_MAC_SIGN_IDENTITY: "Developer ID Application: Test (TEAM)",

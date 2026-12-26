@@ -107,6 +107,18 @@ export function cliArchiveStem(version: string, platform: BuildPlatform, arch: B
   return `t3-${version}-${cliArchivePlatformKey(platform, arch)}`;
 }
 
+export function cliArchiveContentStem(
+  version: string,
+  platform: BuildPlatform,
+  arch: BuildArch,
+): string {
+  // WSL consumes public Linux archives under a stable path. Local fork activation
+  // binds the extracted directory name to the exact candidate version.
+  return platform === "linux" && !version.includes("+fork.")
+    ? wslRuntimeArchiveStem(arch)
+    : cliArchiveStem(version, platform, arch);
+}
+
 export function cliArchiveFileName(version: string, platform: BuildPlatform, arch: BuildArch) {
   // Minimal hosts may lack xz, but tar and Node zlib handle gzip without it.
   return `${cliArchiveStem(version, platform, arch)}.${platform === "win" ? "zip" : "tar.gz"}`;
@@ -723,10 +735,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   }
   yield* requireInput(path.join(webClient, "index.html"), "Run `vp run --filter t3 build` first.");
 
-  const stem =
-    input.platform === "linux"
-      ? wslRuntimeArchiveStem(input.arch)
-      : cliArchiveStem(input.version, input.platform, input.arch);
+  const stem = cliArchiveContentStem(input.version, input.platform, input.arch);
   const stageRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-archive-" });
   const contentDir = path.join(stageRoot, stem);
   yield* fs.makeDirectory(contentDir, { recursive: true });

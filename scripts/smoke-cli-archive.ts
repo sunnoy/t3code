@@ -18,6 +18,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as NetService from "@t3tools/shared/Net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { cliArchiveContentStem, cliArchiveStem } from "./build-cli-archive.ts";
 import { windowsSystemTar } from "./lib/windows-tar.ts";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -92,12 +93,28 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
       detail: `tar exited with ${String(extract)}`,
     });
   }
-  const [root] = yield* fs.readDirectory(scratch);
-  if (root === undefined) {
+  const roots = yield* fs.readDirectory(scratch);
+  const [root] = roots;
+  if (root === undefined || roots.length !== 1) {
     return yield* new CliArchiveSmokeError({
-      step: "extracting the archive",
-      detail: "the archive was empty",
+      step: "checking the archive layout",
+      detail: `expected one top-level directory, found ${roots.join(", ") || "nothing"}`,
     });
+  }
+  const arch = yield* HostProcess.Architecture;
+  if (arch === "x64" || arch === "arm64") {
+    const archivePlatform = platform === "darwin" ? "mac" : platform === "win32" ? "win" : "linux";
+    const expectedRoot = cliArchiveContentStem(input.expectVersion, archivePlatform, arch);
+    // Older public Linux archives also used the versioned directory.
+    if (
+      root !== expectedRoot &&
+      root !== cliArchiveStem(input.expectVersion, archivePlatform, arch)
+    ) {
+      return yield* new CliArchiveSmokeError({
+        step: "checking the archive layout",
+        detail: `expected ${expectedRoot}, found ${root}`,
+      });
+    }
   }
   const contentDir = path.join(scratch, root);
   const executable = path.join(contentDir, platform === "win32" ? "t3.exe" : "t3");
