@@ -2009,7 +2009,7 @@ it.effect(
       const configRpcServices = Layer.mergeAll(
         layerServerConfigRpcServices("config-delta-test", {
           ...makeTestAnalytics(),
-          statusChanges: Stream.make(off),
+          status: Effect.succeed(off),
         }),
         overrideService(ExternalLauncher.ExternalLauncher, {
           resolveAvailableEditors: () =>
@@ -2071,12 +2071,17 @@ it.effect(
       assert.equal(snapshot.type, "snapshot");
       if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
       assert.isUndefined(snapshot.config.scratchWorkspaceRoot);
+      assert.deepEqual(snapshot.config.observability.telemetry, off);
+      assert.isFalse(snapshot.config.observability.relayTracingAllowed);
       const snapshotBytes = JSON.stringify(snapshot).length;
       yield* acknowledge;
 
+      const settings = yield* ServerSettings.ServerSettingsService;
+      yield* settings.updateSettings({ defaultAutoPull: true });
       const change = yield* Queue.take(responses);
       if (change.type !== "settingsUpdated") return yield* Effect.die("Expected a settings update");
-      assert.deepEqual(change.payload.telemetry, off);
+      assert.isTrue(change.payload.settings?.defaultAutoPull);
+      assert.isUndefined(change.payload.telemetry);
       yield* acknowledge;
 
       yield* Deferred.succeed(finishRemote, undefined);

@@ -187,7 +187,7 @@ it.effect("accepts null optional model names and content text", () =>
         : Response.json({ data: [{ id: "gpt-4o", name: null }] });
     });
     const generators = yield* TextGenerators.TextGenerators.pipe(
-      Effect.provide(layer({ kind: "anthropic", apiKey: "secret" })),
+      Effect.provide(layer({ kind: "anthropic" })),
     );
     const openAIModels = yield* generators
       .listModels({
@@ -195,7 +195,7 @@ it.effect("accepts null optional model names and content text", () =>
         config: {
           kind: "openaiCompatible",
           baseUrl: "https://openai.test/v1",
-          apiKey: "secret",
+          apiKey: "",
           enabled: true,
         },
       })
@@ -208,7 +208,7 @@ it.effect("accepts null optional model names and content text", () =>
         config: {
           kind: "anthropic",
           baseUrl: "https://anthropic.test/v1",
-          apiKey: "secret",
+          apiKey: "",
           enabled: true,
         },
       })
@@ -252,9 +252,7 @@ it.effect.each([
       }
       return Response.json({ data: models.map((id) => ({ id })) });
     });
-    const generators = yield* TextGenerators.TextGenerators.pipe(
-      Effect.provide(layer({ apiKey: "secret" })),
-    );
+    const generators = yield* TextGenerators.TextGenerators.pipe(Effect.provide(layer({})));
     const tested = yield* generators
       .listModels({ id: ID, test: true })
       .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream));

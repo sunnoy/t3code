@@ -786,10 +786,6 @@ export const ServerTelemetryStatus = Schema.Struct({
 });
 export type ServerTelemetryStatus = typeof ServerTelemetryStatus.Type;
 
-/** What telemetry may leave a host right now. */
-export const sendingTelemetryTier = (status: ServerTelemetryStatus): TelemetryTier =>
-  status.paused === true ? "off" : status.effectiveTier;
-
 export class TelemetryLockedError extends Schema.TaggedError<TelemetryLockedError>()(
   "TelemetryLockedError",
   {

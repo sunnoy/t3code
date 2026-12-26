@@ -8,7 +8,6 @@ import { resolveTelemetryStatus } from "@t3tools/shared/otelEnvironment";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Stream from "effect/Stream";
 
 export interface AnalyticsErrorReport {
   readonly runtime: "server" | "web" | "desktop";
@@ -23,7 +22,6 @@ export class AnalyticsService extends Context.Service<
   AnalyticsService,
   {
     readonly status: Effect.Effect<ServerTelemetryStatus>;
-    readonly statusChanges: Stream.Stream<ServerTelemetryStatus>;
 
     readonly record: (
       event: string,
@@ -46,7 +44,6 @@ export const layer = Layer.succeed(
   AnalyticsService,
   AnalyticsService.of({
     status: Effect.succeed(status),
-    statusChanges: Stream.make(status),
     recordError: Effect.fn("AnalyticsService.recordError")(() => Effect.succeed(false)),
     setTier: Effect.fn("AnalyticsService.setTier")(() =>
       Effect.fail(

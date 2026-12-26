@@ -69,7 +69,7 @@ const model: Check = (value) =>
       ? value
       : "custom:unknown";
 // One slow operation: a name from the code, never an argument, a path or a branch.
-export const OPERATION_NAME = /^[A-Za-z][A-Za-z0-9-]{0,63}(?:\.[A-Za-z][A-Za-z0-9-]{0,63}){0,5}$/;
+const OPERATION_NAME = /^[A-Za-z][A-Za-z0-9-]{0,63}(?:\.[A-Za-z][A-Za-z0-9-]{0,63}){0,5}$/;
 const slowOperation: Check = (value) => {
   if (typeof value !== "object" || value === null) return undefined;
   const { name, count: calls, p50Ms, p95Ms, maxMs } = value as Readonly<Record<string, unknown>>;

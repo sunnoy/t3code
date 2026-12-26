@@ -45,7 +45,10 @@ vi.mock("../../state/environments", () => ({
         environmentId: "voice-host",
         label: "Voice host",
         serverConfig: {
-          environment: { capabilities: { cloudVoiceTranscription: mocks.cloudVoice } },
+          environment: {
+            platform: { os: "linux", arch: "x64" },
+            capabilities: { cloudVoiceTranscription: mocks.cloudVoice },
+          },
         },
       },
     ],

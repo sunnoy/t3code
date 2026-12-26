@@ -1,6 +1,5 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Stream from "effect/Stream";
 
 import { AnalyticsService } from "../src/telemetry/AnalyticsService.ts";
 
@@ -10,7 +9,6 @@ export const makeTestAnalytics = (
 ) =>
   AnalyticsService.of({
     status: Effect.succeed({ effectiveTier: "minimal", configuredTier: "minimal" }),
-    statusChanges: Stream.empty,
     setTier: () => Effect.die("Unexpected telemetry change"),
     record,
     recordError: () => Effect.succeed(false),
